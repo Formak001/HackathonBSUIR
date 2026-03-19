@@ -1,29 +1,34 @@
-import { useCallback } from 'react';
+import { useCallback, type MouseEvent } from 'react';
 import { useDropzone } from 'react-dropzone';
 import { Upload, File, X } from 'lucide-react';
 import { Button } from './ui/button';
 
 interface FileUploaderProps {
+  file: File | null;
   onFileSelect: (file: File | null) => void;
   accept?: Record<string, string[]>;
+  maxFiles?: number;
 }
 
-export function FileUploader({ onFileSelect, accept }: FileUploaderProps) {
+export function FileUploader({
+  file,
+  onFileSelect,
+  accept,
+  maxFiles = 1,
+}: FileUploaderProps) {
   const onDrop = useCallback((acceptedFiles: File[]) => {
     if (acceptedFiles.length > 0) {
       onFileSelect(acceptedFiles[0]);
     }
   }, [onFileSelect]);
 
-  const { getRootProps, getInputProps, isDragActive, acceptedFiles } = useDropzone({
+  const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
     accept,
-    maxFiles: 1,
+    maxFiles,
   });
 
-  const file = acceptedFiles[0];
-
-  const handleRemove = (e: React.MouseEvent) => {
+  const handleRemove = (e: MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
     onFileSelect(null);
   };

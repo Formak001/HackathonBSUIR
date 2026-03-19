@@ -23,3 +23,21 @@ export interface ComparisonData {
   };
   changes: Change[];
 }
+
+export interface RepositoryDocument {
+  id: string;
+  name: string;
+  uploadedAt: string;
+  sizeKb: number;
+  mimeType?: string;
+}
+
+export interface Repository {
+  id: string;
+  name: string;
+  summary: string;
+  createdAt: string;
+  updatedAt: string;
+  documents: RepositoryDocument[];
+  changes: Change[];
+}

@@ -1,15 +1,6 @@
-import { ComparisonData } from '../types';
+import { Change, Repository } from '../types';
 
-export const mockComparisonData: ComparisonData = {
-  oldDocument: {
-    name: 'Положение об оплате труда_версия 2025.docx',
-    date: '2025-01-15',
-  },
-  newDocument: {
-    name: 'Положение об оплате труда_версия 2026.docx',
-    date: '2026-03-19',
-  },
-  changes: [
+const payrollChanges: Change[] = [
     {
       section: 'Статья 3.1',
       oldText: 'Работник имеет право на получение премии в размере до 30% от оклада',
@@ -122,5 +113,164 @@ export const mockComparisonData: ComparisonData = {
       recommendation:
         'Изменение ограничивает круг лиц, имеющих право на дополнительный отпуск. Необходимо проверить: если ранее отпуск был установлен всем работникам, ухудшение условий требует согласования с профсоюзом.',
     },
-  ],
-};
+];
+
+const vacationChanges: Change[] = [
+  {
+    section: 'Раздел 2.3',
+    oldText: 'График отпусков утверждается до 1 января каждого года',
+    newText: 'График отпусков формируется не позднее 15 января',
+    riskLevel: 'warning',
+    description: 'Срок утверждения графика отпусков сдвинут на более позднюю дату.',
+    legalReference: {
+      law: 'Трудовой кодекс Республики Беларусь',
+      article: 'Ст. 168. Очередность предоставления трудовых отпусков',
+      link: 'https://pravo.by/document/?guid=3871&p0=hk9900296',
+    },
+    recommendation:
+      'Проверьте, не нарушает ли новая дата требования по предварительному уведомлению работников о графике отпусков.',
+  },
+  {
+    section: 'Раздел 4.1',
+    oldText: 'Перенос отпуска допускается по соглашению сторон',
+    newText: 'Перенос отпуска допускается по решению нанимателя при производственной необходимости',
+    riskLevel: 'danger',
+    description: 'Усиление права работодателя на односторонний перенос отпуска.',
+    legalReference: {
+      law: 'Трудовой кодекс Республики Беларусь',
+      article: 'Ст. 171. Перенос и продление трудового отпуска',
+      link: 'https://pravo.by/document/?guid=3871&p0=hk9900296',
+    },
+    recommendation:
+      'Формулировку стоит смягчить и вернуть обязательное согласование с работником, если перенос не предусмотрен законом напрямую.',
+  },
+  {
+    section: 'Раздел 5.2',
+    oldText: 'Отпускные выплачиваются за 2 рабочих дня до отпуска',
+    newText: 'Отпускные выплачиваются не позднее чем за 3 календарных дня до отпуска',
+    riskLevel: 'safe',
+    description: 'Формулировка стала ближе к стандартной юридической конструкции и уточняет тип дней.',
+    legalReference: {
+      law: 'Трудовой кодекс Республики Беларусь',
+      article: 'Ст. 176. Срок выплаты среднего заработка',
+      link: 'https://pravo.by/document/?guid=3871&p0=hk9900296',
+    },
+    recommendation:
+      'Изменение выглядит корректным и делает срок выплаты отпускных более однозначным.',
+  },
+];
+
+const travelChanges: Change[] = [
+  {
+    section: 'Пункт 1.4',
+    oldText: 'Командировка оформляется приказом руководителя',
+    newText: 'Командировка оформляется приказом и служебным заданием',
+    riskLevel: 'safe',
+    description: 'Добавлено дополнительное основание для фиксации целей поездки.',
+    legalReference: {
+      law: 'Постановление Министерства финансов РБ № 35',
+      article: 'П. 3. Документальное оформление командировок',
+      link: 'https://pravo.by/document/?guid=12551&p0=w22035035',
+    },
+    recommendation:
+      'Хорошее уточнение: так проще фиксировать задачу поездки и обосновывать расходы.',
+  },
+  {
+    section: 'Пункт 3.2',
+    oldText: 'Суточные выплачиваются по фактическому числу дней',
+    newText: 'Суточные выплачиваются в пределах утвержденных лимитов по фактическому числу дней',
+    riskLevel: 'warning',
+    description: 'Появилось ограничение лимитами, которое важно явно раскрыть в тексте положения.',
+    legalReference: {
+      law: 'Постановление Министерства финансов РБ № 35',
+      article: 'П. 2. Нормы возмещения командировочных расходов',
+      link: 'https://pravo.by/document/?guid=12551&p0=w22035035',
+    },
+    recommendation:
+      'Добавьте ссылку на действующие лимиты или вынесите их в приложение, чтобы документ не создавал неопределенность.',
+  },
+];
+
+export const mockChangeSets: Change[][] = [
+  payrollChanges,
+  vacationChanges,
+  travelChanges,
+];
+
+export const defaultRepositories: Repository[] = [
+  {
+    id: 'repo-payroll',
+    name: 'Положение об оплате труда',
+    summary: 'Две последние редакции с уже подготовленным сравнением.',
+    createdAt: '2025-01-15T09:00:00.000Z',
+    updatedAt: '2026-03-19T10:15:00.000Z',
+    documents: [
+      {
+        id: 'repo-payroll-doc-1',
+        name: 'Положение об оплате труда_версия 2025.docx',
+        uploadedAt: '2025-01-15T09:00:00.000Z',
+        sizeKb: 184,
+        mimeType:
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      },
+      {
+        id: 'repo-payroll-doc-2',
+        name: 'Положение об оплате труда_версия 2026.docx',
+        uploadedAt: '2026-03-19T10:15:00.000Z',
+        sizeKb: 196,
+        mimeType:
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      },
+    ],
+    changes: payrollChanges,
+  },
+  {
+    id: 'repo-vacation',
+    name: 'Регламент отпусков',
+    summary: 'История изменений по отпускным процедурам и срокам выплат.',
+    createdAt: '2025-06-10T08:30:00.000Z',
+    updatedAt: '2026-02-28T12:40:00.000Z',
+    documents: [
+      {
+        id: 'repo-vacation-doc-1',
+        name: 'Регламент отпусков_май 2025.pdf',
+        uploadedAt: '2025-06-10T08:30:00.000Z',
+        sizeKb: 128,
+        mimeType: 'application/pdf',
+      },
+      {
+        id: 'repo-vacation-doc-2',
+        name: 'Регламент отпусков_декабрь 2025.pdf',
+        uploadedAt: '2025-12-20T15:10:00.000Z',
+        sizeKb: 137,
+        mimeType: 'application/pdf',
+      },
+      {
+        id: 'repo-vacation-doc-3',
+        name: 'Регламент отпусков_февраль 2026.pdf',
+        uploadedAt: '2026-02-28T12:40:00.000Z',
+        sizeKb: 142,
+        mimeType: 'application/pdf',
+      },
+    ],
+    changes: vacationChanges,
+  },
+  {
+    id: 'repo-travel',
+    name: 'Политика командировок',
+    summary: 'Репозиторий создан, ожидает вторую версию для первого сравнения.',
+    createdAt: '2026-03-01T11:20:00.000Z',
+    updatedAt: '2026-03-01T11:20:00.000Z',
+    documents: [
+      {
+        id: 'repo-travel-doc-1',
+        name: 'Политика командировок_март 2026.docx',
+        uploadedAt: '2026-03-01T11:20:00.000Z',
+        sizeKb: 91,
+        mimeType:
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      },
+    ],
+    changes: travelChanges,
+  },
+];
