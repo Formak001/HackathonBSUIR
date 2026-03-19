@@ -201,7 +201,6 @@ export const defaultRepositories: Repository[] = [
   {
     id: 'repo-payroll',
     name: 'Положение об оплате труда',
-    summary: 'Две последние редакции с уже подготовленным сравнением.',
     createdAt: '2025-01-15T09:00:00.000Z',
     updatedAt: '2026-03-19T10:15:00.000Z',
     documents: [

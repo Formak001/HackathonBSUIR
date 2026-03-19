@@ -13,10 +13,7 @@ export function MainLayout() {
             <div className="rounded-lg bg-blue-600 p-2">
               <FolderOpen className="w-5 h-5 text-white" />
             </div>
-            <div>
-              <h1 className="text-base font-semibold text-slate-900">DocRepo</h1>
-              <p className="text-xs text-slate-500">Репозитории документов</p>
-            </div>
+            <h1 className="text-base font-semibold text-slate-900">DocRepo</h1>
           </Link>
 
           <nav>
