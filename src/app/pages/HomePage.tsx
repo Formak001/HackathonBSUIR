@@ -55,57 +55,6 @@ export function HomePage() {
         </p>
       </div>
 
-      {/* Info Cards */}
-      <div className="grid md:grid-cols-3 gap-4">
-        <Card>
-          <CardHeader className="pb-3">
-            <div className="flex items-center gap-2">
-              <div className="bg-green-100 p-2 rounded-lg">
-                <CheckCircle2 className="w-5 h-5 text-green-600" />
-              </div>
-              <CardTitle className="text-base">Структурный анализ</CardTitle>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <CardDescription>
-              Автоматическое выявление всех изменений в структуре документа
-            </CardDescription>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-3">
-            <div className="flex items-center gap-2">
-              <div className="bg-yellow-100 p-2 rounded-lg">
-                <AlertTriangle className="w-5 h-5 text-yellow-600" />
-              </div>
-              <CardTitle className="text-base">Семантический анализ</CardTitle>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <CardDescription>
-              Выявление изменений юридического смысла формулировок
-            </CardDescription>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-3">
-            <div className="flex items-center gap-2">
-              <div className="bg-blue-100 p-2 rounded-lg">
-                <Info className="w-5 h-5 text-blue-600" />
-              </div>
-              <CardTitle className="text-base">Проверка соответствия</CardTitle>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <CardDescription>
-              Анализ соответствия иерархии белорусского законодательства
-            </CardDescription>
-          </CardContent>
-        </Card>
-      </div>
-
       {/* Upload Section */}
       <Card className="shadow-lg">
         <CardHeader>
@@ -186,57 +135,6 @@ export function HomePage() {
               </>
             )}
           </Button>
-        </CardContent>
-      </Card>
-
-      {/* Features Section */}
-      <Card className="bg-gradient-to-br from-blue-50 to-indigo-50 border-blue-200">
-        <CardHeader>
-          <CardTitle>Возможности системы</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid md:grid-cols-2 gap-4">
-            <ul className="space-y-2">
-              <li className="flex items-start gap-2">
-                <CheckCircle2 className="w-5 h-5 text-green-600 mt-0.5 flex-shrink-0" />
-                <span className="text-sm text-slate-700">
-                  Визуализация изменений с цветовой маркировкой рисков
-                </span>
-              </li>
-              <li className="flex items-start gap-2">
-                <CheckCircle2 className="w-5 h-5 text-green-600 mt-0.5 flex-shrink-0" />
-                <span className="text-sm text-slate-700">
-                  Автоматическая генерация таблицы сравнения
-                </span>
-              </li>
-              <li className="flex items-start gap-2">
-                <CheckCircle2 className="w-5 h-5 text-green-600 mt-0.5 flex-shrink-0" />
-                <span className="text-sm text-slate-700">
-                  Ссылки на конкретные статьи законодательства
-                </span>
-              </li>
-            </ul>
-            <ul className="space-y-2">
-              <li className="flex items-start gap-2">
-                <CheckCircle2 className="w-5 h-5 text-green-600 mt-0.5 flex-shrink-0" />
-                <span className="text-sm text-slate-700">
-                  Экспорт отчета в .docx с комментариями
-                </span>
-              </li>
-              <li className="flex items-start gap-2">
-                <CheckCircle2 className="w-5 h-5 text-green-600 mt-0.5 flex-shrink-0" />
-                <span className="text-sm text-slate-700">
-                  Выявление потенциальных противоречий
-                </span>
-              </li>
-              <li className="flex items-start gap-2">
-                <CheckCircle2 className="w-5 h-5 text-green-600 mt-0.5 flex-shrink-0" />
-                <span className="text-sm text-slate-700">
-                  Поддержка иерархии белорусского законодательства
-                </span>
-              </li>
-            </ul>
-          </div>
         </CardContent>
       </Card>
     </div>
