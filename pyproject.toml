@@ -3,4 +3,14 @@ name = "hackathonbsuir"
 version = "0.1.0"
 description = "Add your description here"
 requires-python = ">=3.13"
-dependencies = []
+dependencies = [
+    "fastapi",
+    "sqlalchemy[asyncio]",
+    "asyncpg",
+    "uvicorn",
+    "pdfplumber",
+    "python-docx",
+    "python-multipart",
+    "httpx",
+    "python-dotenv",
+]
