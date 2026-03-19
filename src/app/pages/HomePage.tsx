@@ -42,16 +42,62 @@ function formatDate(date: string) {
   });
 }
 
+function formatRepositoryDate(date: string | null) {
+  if (!date) {
+    return 'Дата недоступна';
+  }
+
+  return formatDate(date);
+}
+
+function getErrorMessage(error: unknown, fallbackMessage: string) {
+  if (error instanceof Error && error.message.trim()) {
+    return error.message;
+  }
+
+  return fallbackMessage;
+}
+
 export function HomePage() {
   const navigate = useNavigate();
   const [repositories, setRepositories] = useState<Repository[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isCreating, setIsCreating] = useState(false);
   const [repositoryName, setRepositoryName] = useState('');
   const [firstFile, setFirstFile] = useState<File | null>(null);
   const [secondFile, setSecondFile] = useState<File | null>(null);
 
   useEffect(() => {
-    setRepositories(getRepositories());
+    let isActive = true;
+
+    const loadRepositories = async () => {
+      setIsLoading(true);
+
+      try {
+        const nextRepositories = await getRepositories();
+
+        if (isActive) {
+          setRepositories(nextRepositories);
+        }
+      } catch (error) {
+        if (isActive) {
+          setRepositories([]);
+        }
+
+        toast.error(getErrorMessage(error, 'Не удалось загрузить репозитории'));
+      } finally {
+        if (isActive) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    void loadRepositories();
+
+    return () => {
+      isActive = false;
+    };
   }, []);
 
   const resetForm = () => {
@@ -68,7 +114,7 @@ export function HomePage() {
     }
   };
 
-  const handleCreateRepository = () => {
+  const handleCreateRepository = async () => {
     const files = [firstFile, secondFile].filter((file): file is File => file !== null);
 
     if (files.length === 0) {
@@ -76,16 +122,28 @@ export function HomePage() {
       return;
     }
 
-    const repository = createRepository({
-      name: repositoryName,
-      files,
-    });
+    setIsCreating(true);
 
-    setRepositories(getRepositories());
-    setIsCreateOpen(false);
-    resetForm();
-    toast.success('Репозиторий создан');
-    navigate(`/repositories/${repository.id}`);
+    try {
+      const repository = await createRepository({
+        name: repositoryName,
+        files,
+      });
+
+      if (!repository) {
+        throw new Error('Не удалось создать репозиторий');
+      }
+
+      setRepositories(await getRepositories());
+      setIsCreateOpen(false);
+      resetForm();
+      toast.success('Репозиторий создан');
+      navigate(`/repositories/${repository.id}`);
+    } catch (error) {
+      toast.error(getErrorMessage(error, 'Не удалось создать репозиторий'));
+    } finally {
+      setIsCreating(false);
+    }
   };
 
   const repositoryCards = repositories.map((repository) => {
@@ -97,7 +155,7 @@ export function HomePage() {
         to={`/repositories/${repository.id}`}
         className="group h-full"
       >
-        <Card className="h-full border-slate-200 shadow-sm transition-all hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md">
+          <Card className="h-full border-slate-200 shadow-sm transition-all hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md">
           <CardHeader>
             <div className="flex items-start justify-between gap-3">
               <CardTitle className="text-lg text-slate-900">{repository.name}</CardTitle>
@@ -109,13 +167,13 @@ export function HomePage() {
 
           <CardContent className="flex flex-1 flex-col gap-4">
             <div className="rounded-xl bg-slate-50 p-4 text-sm font-medium text-slate-900">
-              <p className="truncate">{latestDocument?.name}</p>
+              <p className="truncate">{latestDocument?.name ?? 'Версии пока нет'}</p>
             </div>
 
             <div className="mt-auto flex items-center justify-between text-sm text-slate-500">
               <div className="flex items-center gap-2">
                 <Clock className="w-4 h-4" />
-                <span>{formatDate(repository.updatedAt)}</span>
+                <span>{formatRepositoryDate(repository.updatedAt)}</span>
               </div>
               <div className="flex items-center gap-2 text-slate-700 transition-colors group-hover:text-blue-600">
                 <span>Открыть</span>
@@ -139,6 +197,7 @@ export function HomePage() {
           <DialogTrigger asChild>
             <button
               type="button"
+              disabled={isCreating}
               className="flex h-full min-h-[280px] flex-col justify-between rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-left shadow-sm transition-colors hover:border-slate-400 hover:bg-slate-50"
             >
               <div className="space-y-4">
@@ -155,7 +214,23 @@ export function HomePage() {
             </button>
           </DialogTrigger>
 
+          {isLoading && (
+            <Card className="border-slate-200 shadow-sm md:col-span-1 xl:col-span-1">
+              <CardContent className="flex min-h-[280px] items-center justify-center p-6 text-center text-sm text-slate-600">
+                Загрузка репозиториев...
+              </CardContent>
+            </Card>
+          )}
+
           {repositoryCards}
+
+          {!isLoading && repositories.length === 0 && (
+            <Card className="border-slate-200 shadow-sm md:col-span-1 xl:col-span-2">
+              <CardContent className="flex min-h-[280px] items-center justify-center p-6 text-center text-sm text-slate-600">
+                Репозитории пока не найдены. Создайте первый и загрузите документы.
+              </CardContent>
+            </Card>
+          )}
         </div>
 
         <DialogContent className="max-w-2xl border-slate-200">
@@ -197,10 +272,16 @@ export function HomePage() {
           </div>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => handleDialogChange(false)}>
+            <Button
+              variant="outline"
+              onClick={() => handleDialogChange(false)}
+              disabled={isCreating}
+            >
               Отмена
             </Button>
-            <Button onClick={handleCreateRepository}>Создать репозиторий</Button>
+            <Button onClick={() => void handleCreateRepository()} disabled={isCreating}>
+              {isCreating ? 'Создание...' : 'Создать репозиторий'}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

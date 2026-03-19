@@ -56,7 +56,11 @@ type VersionHistoryEntry = {
   changes: Change[];
 };
 
-function formatDate(date: string) {
+function formatDate(date: string | null) {
+  if (!date) {
+    return 'Дата недоступна';
+  }
+
   return new Date(date).toLocaleString('ru-RU', {
     day: '2-digit',
     month: 'short',
@@ -78,8 +82,20 @@ function formatVersionLabel(count: number) {
   return `${count} версий`;
 }
 
-function formatFileSize(sizeKb: number) {
+function formatFileSize(sizeKb: number | null) {
+  if (sizeKb == null) {
+    return 'Размер недоступен';
+  }
+
   return `${sizeKb} KB`;
+}
+
+function getErrorMessage(error: unknown, fallbackMessage: string) {
+  if (error instanceof Error && error.message.trim()) {
+    return error.message;
+  }
+
+  return fallbackMessage;
 }
 
 function truncateText(text: string, maxLength: number) {
@@ -99,53 +115,29 @@ function getChangeMetrics(changes: Change[]) {
   };
 }
 
-function buildHistoricalChanges(changes: Change[], pairIndex: number, totalPairs: number) {
-  if (changes.length === 0 || pairIndex >= totalPairs - 1) {
-    return changes;
-  }
-
-  const rotation = pairIndex % changes.length;
-  const rotatedChanges = [...changes.slice(rotation), ...changes.slice(0, rotation)];
-  const targetLength = Math.max(2, changes.length - (totalPairs - pairIndex - 1));
-
-  return rotatedChanges.slice(0, Math.min(targetLength, rotatedChanges.length));
-}
-
 function buildVersionComparisons(repository: Repository) {
   if (repository.documents.length < 2) {
     return [];
   }
 
-  const totalPairs = repository.documents.length - 1;
-
   return repository.documents.slice(1).map((document, index): VersionComparison => {
-    const pairIndex = index;
-    const isCurrent = pairIndex === totalPairs - 1;
+    const isCurrent = index === repository.documents.length - 2;
 
     return {
       id: `${repository.id}-${document.id}`,
-      fromDocument: repository.documents[pairIndex],
+      fromDocument: repository.documents[index],
       toDocument: document,
-      versionNumber: pairIndex + 2,
+      versionNumber: index + 2,
       isCurrent,
-      changes: isCurrent
-        ? repository.changes
-        : buildHistoricalChanges(repository.changes, pairIndex, totalPairs),
+      changes: document.changes,
     };
   });
 }
 
 function buildVersionHistoryEntries(
   repository: Repository,
-  versionComparisons: VersionComparison[],
 ) {
-  const comparisonByDocumentId = new Map(
-    versionComparisons.map((comparison) => [comparison.toDocument.id, comparison]),
-  );
-
   return repository.documents.map((document, index): VersionHistoryEntry => {
-    const comparison = comparisonByDocumentId.get(document.id);
-
     return {
       id: `${repository.id}-version-${document.id}`,
       versionNumber: index + 1,
@@ -153,7 +145,7 @@ function buildVersionHistoryEntries(
       previousDocument: index > 0 ? repository.documents[index - 1] : null,
       isCurrent: index === repository.documents.length - 1,
       isInitial: index === 0,
-      changes: comparison?.changes ?? [],
+      changes: document.changes,
     };
   });
 }
@@ -174,22 +166,16 @@ function getVersionPreviewDescription(changes: Change[], fallback: string) {
 
 function buildVersionHistoryPreview(
   repository: Repository,
-  versionComparisons: VersionComparison[],
 ) {
-  const comparisonByDocumentId = new Map(
-    versionComparisons.map((comparison) => [comparison.toDocument.id, comparison]),
-  );
-
   return repository.documents
     .map((document, index) => {
-      const comparison = comparisonByDocumentId.get(document.id);
-
       return {
         id: document.id,
         versionLabel: `v${index + 1}`,
-        description: comparison
-          ? getVersionPreviewDescription(comparison.changes, 'Обновление документа')
-          : 'Базовая версия',
+        description:
+          index === 0
+            ? 'Базовая версия'
+            : getVersionPreviewDescription(document.changes, 'Обновление документа'),
         isCurrent: index === repository.documents.length - 1,
       };
     })
@@ -292,16 +278,51 @@ function VersionTimelineConnector() {
 export function RepositoryPage() {
   const { id } = useParams();
   const [repository, setRepository] = useState<Repository | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
   const [nextFile, setNextFile] = useState<File | null>(null);
   const [selectedVersionId, setSelectedVersionId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!id) {
-      setRepository(null);
-      return;
-    }
+    let isActive = true;
 
-    setRepository(getRepositoryById(id));
+    const loadRepository = async () => {
+      if (!id) {
+        if (isActive) {
+          setRepository(null);
+          setIsLoading(false);
+        }
+
+        return;
+      }
+
+      setIsLoading(true);
+      setLoadError(null);
+
+      try {
+        const nextRepository = await getRepositoryById(id);
+
+        if (isActive) {
+          setRepository(nextRepository);
+        }
+      } catch (error) {
+        if (isActive) {
+          setRepository(null);
+          setLoadError(getErrorMessage(error, 'Не удалось загрузить репозиторий'));
+        }
+      } finally {
+        if (isActive) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    void loadRepository();
+
+    return () => {
+      isActive = false;
+    };
   }, [id]);
 
   const comparisonData = repository ? buildComparisonData(repository) : null;
@@ -310,16 +331,16 @@ export function RepositoryPage() {
     [repository],
   );
   const versionHistoryEntries = useMemo(
-    () => (repository ? buildVersionHistoryEntries(repository, versionComparisons) : []),
-    [repository, versionComparisons],
+    () => (repository ? buildVersionHistoryEntries(repository) : []),
+    [repository],
   );
   const versionHistoryTimeline = useMemo(
     () => [...versionHistoryEntries].reverse(),
     [versionHistoryEntries],
   );
   const versionHistoryPreview = useMemo(
-    () => (repository ? buildVersionHistoryPreview(repository, versionComparisons) : []),
-    [repository, versionComparisons],
+    () => (repository ? buildVersionHistoryPreview(repository) : []),
+    [repository],
   );
   const currentComparison = versionComparisons[versionComparisons.length - 1] ?? null;
   const currentMetrics = currentComparison ? getChangeMetrics(currentComparison.changes) : null;
@@ -349,22 +370,55 @@ export function RepositoryPage() {
       ? getChangeMetrics(selectedVersion.changes)
       : null;
 
-  const handleAddDocument = () => {
+  if (isLoading) {
+    return (
+      <Card className="border-slate-200 shadow-sm">
+        <CardContent className="p-8 text-center">
+          <h1 className="text-xl font-semibold text-slate-900">Загрузка репозитория</h1>
+          <p className="mt-2 text-sm text-slate-600">Получаем версии и сравнения с сервера.</p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <Card className="border-slate-200 shadow-sm">
+        <CardContent className="p-8 text-center">
+          <h1 className="text-xl font-semibold text-slate-900">Ошибка загрузки</h1>
+          <p className="mt-2 text-sm text-slate-600">{loadError}</p>
+          <Button asChild className="mt-4">
+            <Link to="/">Вернуться к списку</Link>
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  const handleAddDocument = async () => {
     if (!id || !nextFile) {
       toast.error('Выберите файл для загрузки');
       return;
     }
 
-    const updatedRepository = appendDocumentToRepository(id, nextFile);
+    setIsUploading(true);
 
-    if (!updatedRepository) {
-      toast.error('Репозиторий не найден');
-      return;
+    try {
+      const updatedRepository = await appendDocumentToRepository(id, nextFile);
+
+      if (!updatedRepository) {
+        toast.error('Репозиторий не найден');
+        return;
+      }
+
+      setRepository(updatedRepository);
+      setNextFile(null);
+      toast.success('Новая версия добавлена');
+    } catch (error) {
+      toast.error(getErrorMessage(error, 'Не удалось добавить новую версию'));
+    } finally {
+      setIsUploading(false);
     }
-
-    setRepository(updatedRepository);
-    setNextFile(null);
-    toast.success('Новая версия добавлена');
   };
 
   const handleExport = async () => {
@@ -382,7 +436,7 @@ export function RepositoryPage() {
     }
   };
 
-  if (!repository || !latestDocument) {
+  if (!repository) {
     return (
       <Card className="border-slate-200 shadow-sm">
         <CardContent className="p-8 text-center">
@@ -395,6 +449,49 @@ export function RepositoryPage() {
           </Button>
         </CardContent>
       </Card>
+    );
+  }
+
+  if (!latestDocument) {
+    return (
+      <div className="space-y-6">
+        <Link
+          to="/"
+          className="inline-flex items-center gap-2 text-sm text-slate-500 transition-colors hover:text-slate-900"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Все репозитории
+        </Link>
+
+        <Card className="border-slate-200 shadow-sm">
+          <CardHeader>
+            <CardTitle>{repository.name}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 p-6 text-sm text-slate-600">
+              В репозитории пока нет версий. Загрузите первый документ, чтобы начать историю
+              изменений.
+            </div>
+
+            <div className="max-w-md space-y-4">
+              <FileUploader
+                file={nextFile}
+                onFileSelect={setNextFile}
+                accept={FILE_ACCEPT}
+              />
+
+              <Button
+                onClick={() => void handleAddDocument()}
+                disabled={!nextFile || isUploading}
+                className="w-full gap-2"
+              >
+                <Upload className="h-4 w-4" />
+                {isUploading ? 'Загрузка...' : 'Загрузить первую версию'}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
     );
   }
 
@@ -771,13 +868,13 @@ export function RepositoryPage() {
               </div>
 
               <Button
-                onClick={handleAddDocument}
-                disabled={!nextFile}
+                onClick={() => void handleAddDocument()}
+                disabled={!nextFile || isUploading}
                 size="sm"
                 className="mt-4 w-full gap-2"
               >
                 <Upload className="h-4 w-4" />
-                Добавить файл
+                {isUploading ? 'Загрузка...' : 'Добавить файл'}
               </Button>
             </div>
           </div>

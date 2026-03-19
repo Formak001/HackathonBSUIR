@@ -27,17 +27,17 @@ export interface ComparisonData {
 export interface RepositoryDocument {
   id: string;
   name: string;
-  uploadedAt: string;
-  sizeKb: number;
+  uploadedAt: string | null;
+  sizeKb: number | null;
   mimeType?: string;
+  changes: Change[];
 }
 
 export interface Repository {
   id: string;
   name: string;
   summary: string;
-  createdAt: string;
-  updatedAt: string;
+  createdAt: string | null;
+  updatedAt: string | null;
   documents: RepositoryDocument[];
-  changes: Change[];
 }
