@@ -17,6 +17,7 @@ export type ApiCompareResponse = {
 export type ApiDocumentVersionShort = {
   id: number;
   document_id: number;
+  filename: string;
   created_at: string;
 };
 

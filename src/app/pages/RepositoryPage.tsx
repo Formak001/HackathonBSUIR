@@ -82,14 +82,6 @@ function formatVersionLabel(count: number) {
   return `${count} версий`;
 }
 
-function formatFileSize(sizeKb: number | null) {
-  if (sizeKb == null) {
-    return 'Размер недоступен';
-  }
-
-  return `${sizeKb} KB`;
-}
-
 function getErrorMessage(error: unknown, fallbackMessage: string) {
   if (error instanceof Error && error.message.trim()) {
     return error.message;
@@ -171,7 +163,7 @@ function buildVersionHistoryPreview(
         isCurrent: index === repository.documents.length - 1,
       };
     })
-    .slice(-3)
+    .slice(-2)
     .reverse();
 }
 
@@ -222,10 +214,7 @@ function VersionMetaCard({
     <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
       <p className="text-sm font-medium text-slate-700">{label}</p>
       <p className="mt-2 text-sm font-medium text-slate-900">{document.name}</p>
-      <div className="mt-3 space-y-1 text-sm text-slate-500">
-        <p>{formatDate(document.uploadedAt)}</p>
-        <p>{formatFileSize(document.sizeKb)}</p>
-      </div>
+      <p className="mt-3 text-sm text-slate-500">{formatDate(document.uploadedAt)}</p>
     </div>
   );
 }
@@ -581,58 +570,66 @@ export function RepositoryPage() {
                   <DialogTitle>История версий</DialogTitle>
                 </DialogHeader>
 
-                <div className="grid min-h-0 gap-0 lg:grid-cols-[280px_minmax(0,1fr)]">
-                  <div className="border-b border-slate-200 bg-slate-50/80 p-4 lg:border-r lg:border-b-0">
-                    {versionHistoryTimeline.length > 0 ? (
-                      <div className="space-y-2">
-                        {versionHistoryTimeline.map((version, index) => (
-                          <div key={version.id}>
-                            <button
-                              type="button"
-                              onClick={() => setSelectedVersionId(version.id)}
-                              className={`w-full rounded-2xl border p-4 text-left transition ${
-                                selectedVersion?.id === version.id
-                                  ? 'border-slate-900 bg-white shadow-sm'
-                                  : 'border-transparent bg-white/70 hover:border-slate-200 hover:bg-white'
-                              }`}
-                            >
-                              <div className="flex items-center justify-between gap-3">
-                                <div className="flex items-center gap-2">
-                                  <GitCommitHorizontal className="h-4 w-4 text-slate-500" />
-                                  <span className="text-sm font-medium text-slate-900">
-                                    v{version.versionNumber}
-                                  </span>
-                                </div>
-                                {version.isCurrent && (
-                                  <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700">
-                                    Текущая
-                                  </span>
+                <div className="grid min-h-0 gap-0 lg:h-[calc(85vh-5rem)] lg:grid-cols-[280px_minmax(0,1fr)]">
+                  <div className="min-h-0 border-b border-slate-200 bg-slate-50/80 lg:border-r lg:border-b-0">
+                    <ScrollArea className="max-h lg:h-full">
+                      <div className="p-4">
+                        {versionHistoryTimeline.length > 0 ? (
+                          <div className="space-y-2">
+                            {versionHistoryTimeline.map((version, index) => (
+                              <div key={version.id}>
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedVersionId(version.id)}
+                                  className={`w-full rounded-2xl border p-4 text-left transition ${
+                                    selectedVersion?.id === version.id
+                                      ? 'border-slate-900 bg-white shadow-sm'
+                                      : 'border-transparent bg-white/70 hover:border-slate-200 hover:bg-white'
+                                  }`}
+                                >
+                                  <div className="flex items-center justify-between gap-3">
+                                    <div className="flex items-center gap-2">
+                                      <GitCommitHorizontal className="h-4 w-4 text-slate-500" />
+                                      <span className="text-sm font-medium text-slate-900">
+                                        v{version.versionNumber}
+                                      </span>
+                                    </div>
+                                    {version.isCurrent && (
+                                      <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700">
+                                        Текущая
+                                      </span>
+                                    )}
+                                  </div>
+                                  <p className="mt-2 text-sm text-slate-600">
+                                    {version.isInitial
+                                      ? 'Инициализация репозитория'
+                                      : `Сравнение с v${version.versionNumber - 1}`}
+                                  </p>
+                                  <p className="mt-2 text-sm text-slate-600">
+                                    {version.document.name}
+                                  </p>
+                                  <p className="mt-1 text-xs text-slate-500">
+                                    {formatDate(version.document.uploadedAt)}
+                                  </p>
+                                </button>
+
+                                {index < versionHistoryTimeline.length - 1 && (
+                                  <VersionTimelineConnector />
                                 )}
                               </div>
-                              <p className="mt-2 text-sm text-slate-600">
-                                {version.isInitial
-                                  ? 'Инициализация репозитория'
-                                  : `Сравнение с v${version.versionNumber - 1}`}
-                              </p>
-                              <p className="mt-2 text-sm text-slate-600">{version.document.name}</p>
-                              <p className="mt-1 text-xs text-slate-500">
-                                {formatDate(version.document.uploadedAt)}
-                              </p>
-                            </button>
-
-                            {index < versionHistoryTimeline.length - 1 && <VersionTimelineConnector />}
+                            ))}
                           </div>
-                        ))}
+                        ) : (
+                          <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-4 text-sm text-slate-600">
+                            История версий пока недоступна.
+                          </div>
+                        )}
                       </div>
-                    ) : (
-                      <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-4 text-sm text-slate-600">
-                        История версий пока недоступна.
-                      </div>
-                    )}
+                    </ScrollArea>
                   </div>
 
                   <div className="min-h-0">
-                    <ScrollArea className="h-[calc(85vh-5rem)]">
+                    <ScrollArea className="max-h-[calc(85vh-10rem)] lg:h-full lg:max-h-none">
                       <div className="space-y-6 p-6">
                         {selectedVersion ? (
                           selectedVersion.isInitial ? (

@@ -120,6 +120,7 @@ function saveVersionMetadata(
   file: File,
   compareResponse: ApiCompareResponse | null,
   uploadedAt?: string,
+  filename?: string,
 ) {
   const versionKey = String(versionId);
   const documentMetadata = getDocumentMetadata(documentId);
@@ -129,7 +130,7 @@ function saveVersionMetadata(
       ...(documentMetadata.versions ?? {}),
       [versionKey]: {
         ...documentMetadata.versions?.[versionKey],
-        name: file.name,
+        name: filename?.trim() || file.name,
         uploadedAt: uploadedAt ?? new Date().toISOString(),
         sizeKb: Math.max(1, Math.round(file.size / 1024)),
         mimeType: file.type || undefined,
@@ -220,6 +221,14 @@ function isDocumentVersionRead(
 function getVersionCreatedAt(version: ApiDocumentVersion) {
   if (typeof version.created_at === 'string' && version.created_at.trim()) {
     return version.created_at;
+  }
+
+  return null;
+}
+
+function getVersionFilename(version: ApiDocumentVersion) {
+  if (typeof version.filename === 'string' && version.filename.trim()) {
+    return version.filename.trim();
   }
 
   return null;
@@ -422,7 +431,10 @@ function mapVersionToDocument(
 ): RepositoryDocument {
   return {
     id: String(version.id),
-    name: versionMetadata?.name || buildFallbackVersionName(index),
+    name:
+      getVersionFilename(version) ??
+      versionMetadata?.name?.trim() ??
+      buildFallbackVersionName(index),
     uploadedAt: versionMetadata?.uploadedAt ?? getVersionCreatedAt(version),
     sizeKb:
       versionMetadata?.sizeKb ??
@@ -542,6 +554,7 @@ export async function createRepository(params: { name?: string; files: File[] })
       file,
       compareResponse,
       createdVersion.created_at,
+      createdVersion.filename,
     );
   }
 
@@ -564,6 +577,7 @@ export async function appendDocumentToRepository(repositoryId: string, file: Fil
     file,
     compareResponse,
     createdVersion.created_at,
+    createdVersion.filename,
   );
 
   return getRepositoryById(repositoryId);
