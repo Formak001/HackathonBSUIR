@@ -34,112 +34,139 @@ const getRiskIcon = (level: string) => {
   }
 };
 
-const getRiskBadge = (level: string) => {
+const getRiskLabel = (level: string) => {
   switch (level) {
     case 'safe':
-      return <Badge className="bg-green-100 text-green-800 hover:bg-green-100">Безопасно</Badge>;
+      return 'Безопасно';
     case 'warning':
-      return <Badge className="bg-yellow-100 text-yellow-800 hover:bg-yellow-100">Требует проверки</Badge>;
+      return 'Проверить';
     case 'danger':
-      return <Badge className="bg-red-100 text-red-800 hover:bg-red-100">Критическое</Badge>;
+      return 'Критично';
     default:
       return null;
   }
 };
 
+const getRiskBadge = (level: string) => {
+  const riskLabel = getRiskLabel(level);
+
+  if (!riskLabel) {
+    return null;
+  }
+
+  const className =
+    level === 'safe'
+      ? 'bg-green-100 text-green-800 hover:bg-green-100'
+      : level === 'warning'
+        ? 'bg-yellow-100 text-yellow-800 hover:bg-yellow-100'
+        : 'bg-red-100 text-red-800 hover:bg-red-100';
+
+  return <Badge className={className}>{riskLabel}</Badge>;
+};
+
+const normalizeLabel = (label: string) => label.trim().replace(/\s+/g, ' ').toLowerCase();
+
 export function DiffVisualization({ changes }: DiffVisualizationProps) {
   return (
     <div className="space-y-4">
       <Accordion type="multiple" className="space-y-3">
-        {changes.map((change, index) => (
-          <AccordionItem
-            key={index}
-            value={`change-${index}`}
-            className={`border-2 rounded-lg ${getRiskColor(change.riskLevel)}`}
-          >
-            <AccordionTrigger className="px-4 hover:no-underline">
-              <div className="flex items-center gap-3 flex-1 text-left">
-                {getRiskIcon(change.riskLevel)}
-                <div className="flex-1">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="font-medium text-slate-900">{change.section}</span>
-                    {getRiskBadge(change.riskLevel)}
-                  </div>
-                  <p className="text-sm text-slate-600 line-clamp-1">{change.description}</p>
-                </div>
-              </div>
-            </AccordionTrigger>
-            <AccordionContent className="px-4 pb-4">
-              <div className="space-y-4 mt-2">
-                {/* Old vs New */}
-                <div className="grid md:grid-cols-2 gap-4">
-                  <div>
-                    <p className="text-xs font-medium text-slate-500 mb-2">БЫЛО</p>
-                    <Card className="bg-red-50/50 border-red-200">
-                      <CardContent className="p-3">
-                        <p className="text-sm text-slate-800 line-through decoration-red-500">
-                          {change.oldText}
-                        </p>
-                      </CardContent>
-                    </Card>
-                  </div>
-                  <div>
-                    <p className="text-xs font-medium text-slate-500 mb-2">СТАЛО</p>
-                    <Card className="bg-green-50/50 border-green-200">
-                      <CardContent className="p-3">
-                        <p className="text-sm text-slate-800 font-medium">
-                          {change.newText}
-                        </p>
-                      </CardContent>
-                    </Card>
-                  </div>
-                </div>
+        {changes.map((change, index) => {
+          const riskLabel = getRiskLabel(change.riskLevel);
+          const showRiskBadge =
+            riskLabel == null || normalizeLabel(change.section) !== normalizeLabel(riskLabel);
 
-                {/* Legal Reference */}
-                {change.legalReference && (
-                  <div className="bg-white/70 rounded-lg p-4 border border-slate-200">
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="flex-1">
-                        <p className="text-xs font-medium text-slate-500 mb-1">
-                          ССЫЛКА НА ЗАКОНОДАТЕЛЬСТВО
-                        </p>
-                        <p className="text-sm text-slate-900 font-medium mb-2">
-                          {change.legalReference.law}
-                        </p>
-                        <p className="text-sm text-slate-700">
-                          {change.legalReference.article}
-                        </p>
-                      </div>
-                      <a
-                        href={change.legalReference.link}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-1 text-xs text-blue-600 hover:text-blue-700 whitespace-nowrap"
-                      >
-                        Открыть на pravo.by
-                        <ExternalLink className="w-3 h-3" />
-                      </a>
+          return (
+            <AccordionItem
+              key={index}
+              value={`change-${index}`}
+              className={`rounded-lg border-2 last:border-b-2 ${getRiskColor(change.riskLevel)}`}
+            >
+              <AccordionTrigger className="px-4 hover:no-underline">
+                <div className="flex flex-1 items-start gap-3 text-left">
+                  {getRiskIcon(change.riskLevel)}
+                  <div className="flex-1">
+                    <div className="mb-1 flex flex-wrap items-center gap-2">
+                      <span className="font-medium text-slate-900">{change.section}</span>
+                      {showRiskBadge ? getRiskBadge(change.riskLevel) : null}
+                    </div>
+                    <p className="whitespace-normal break-words text-sm leading-5 text-slate-600">
+                      {change.description}
+                    </p>
+                  </div>
+                </div>
+              </AccordionTrigger>
+              <AccordionContent className="px-4 pb-4">
+                <div className="space-y-4 mt-2">
+                {/* Old vs New */}
+                  <div className="grid md:grid-cols-2 gap-4">
+                    <div>
+                      <p className="text-xs font-medium text-slate-500 mb-2">БЫЛО</p>
+                      <Card className="bg-red-50/50 border-red-200">
+                        <CardContent className="p-3">
+                          <p className="text-sm text-slate-800 line-through decoration-red-500">
+                            {change.oldText}
+                          </p>
+                        </CardContent>
+                      </Card>
+                    </div>
+                    <div>
+                      <p className="text-xs font-medium text-slate-500 mb-2">СТАЛО</p>
+                      <Card className="bg-green-50/50 border-green-200">
+                        <CardContent className="p-3">
+                          <p className="text-sm text-slate-800 font-medium">
+                            {change.newText}
+                          </p>
+                        </CardContent>
+                      </Card>
                     </div>
                   </div>
-                )}
 
-                {/* Recommendation */}
-                {change.recommendation && (
-                  <div className={`rounded-lg p-4 border-2 ${
-                    change.riskLevel === 'danger'
-                      ? 'bg-red-50 border-red-300'
-                      : change.riskLevel === 'warning'
-                      ? 'bg-yellow-50 border-yellow-300'
-                      : 'bg-green-50 border-green-300'
-                  }`}>
-                    <p className="text-xs font-medium text-slate-500 mb-1">РЕКОМЕНДАЦИЯ</p>
-                    <p className="text-sm text-slate-800">{change.recommendation}</p>
-                  </div>
-                )}
-              </div>
-            </AccordionContent>
-          </AccordionItem>
-        ))}
+                  {/* Legal Reference */}
+                  {change.legalReference && (
+                    <div className="bg-white/70 rounded-lg p-4 border border-slate-200">
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="flex-1">
+                          <p className="text-xs font-medium text-slate-500 mb-1">
+                            ССЫЛКА НА ЗАКОНОДАТЕЛЬСТВО
+                          </p>
+                          <p className="text-sm text-slate-900 font-medium mb-2">
+                            {change.legalReference.law}
+                          </p>
+                          <p className="text-sm text-slate-700">
+                            {change.legalReference.article}
+                          </p>
+                        </div>
+                        <a
+                          href={change.legalReference.link}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center gap-1 text-xs text-blue-600 hover:text-blue-700 whitespace-nowrap"
+                        >
+                          Открыть на pravo.by
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Recommendation */}
+                  {change.recommendation && (
+                    <div className={`rounded-lg p-4 border-2 ${
+                      change.riskLevel === 'danger'
+                        ? 'bg-red-50 border-red-300'
+                        : change.riskLevel === 'warning'
+                        ? 'bg-yellow-50 border-yellow-300'
+                        : 'bg-green-50 border-green-300'
+                    }`}>
+                      <p className="text-xs font-medium text-slate-500 mb-1">РЕКОМЕНДАЦИЯ</p>
+                      <p className="text-sm text-slate-800">{change.recommendation}</p>
+                    </div>
+                  )}
+                </div>
+              </AccordionContent>
+            </AccordionItem>
+          );
+        })}
       </Accordion>
 
       {changes.length === 0 && (

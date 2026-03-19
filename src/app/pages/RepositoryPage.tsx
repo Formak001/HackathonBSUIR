@@ -98,14 +98,6 @@ function getErrorMessage(error: unknown, fallbackMessage: string) {
   return fallbackMessage;
 }
 
-function truncateText(text: string, maxLength: number) {
-  if (text.length <= maxLength) {
-    return text;
-  }
-
-  return `${text.slice(0, maxLength - 1).trimEnd()}...`;
-}
-
 function getChangeMetrics(changes: Change[]) {
   return {
     total: changes.length,
@@ -161,7 +153,7 @@ function getVersionPreviewDescription(changes: Change[], fallback: string) {
   const fragment = sentence.split(':')[0]?.trim() ?? '';
   const shortDescription = fragment || sentence || fallback;
 
-  return truncateText(shortDescription, 44);
+  return shortDescription;
 }
 
 function buildVersionHistoryPreview(
@@ -557,17 +549,17 @@ export function RepositoryPage() {
                     {versionHistoryPreview.map((version) => (
                       <div
                         key={version.id}
-                        className="grid grid-cols-[auto_minmax(0,1fr)_0.5rem] items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2.5"
+                        className="grid grid-cols-[auto_minmax(0,1fr)_0.5rem] items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2.5"
                       >
                         <span className="text-sm font-semibold text-slate-900">
                           {version.versionLabel}
                         </span>
-                        <p className="min-w-0 truncate text-sm text-slate-600">
+                        <p className="min-w-0 whitespace-normal break-words text-sm leading-5 text-slate-600">
                           {version.description}
                         </p>
                         <span
                           aria-hidden="true"
-                          className={`justify-self-end h-2 w-2 rounded-full ${
+                          className={`mt-1 justify-self-end h-2 w-2 rounded-full ${
                             version.isCurrent ? 'bg-emerald-500' : 'bg-slate-300'
                           }`}
                         />

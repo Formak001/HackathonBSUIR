@@ -19,7 +19,7 @@ const getRiskBadge = (level: string) => {
     case 'warning':
       return (
         <Badge className="bg-yellow-100 text-yellow-800 hover:bg-yellow-100 whitespace-nowrap">
-          Проверка
+          Проверить
         </Badge>
       );
     case 'danger':

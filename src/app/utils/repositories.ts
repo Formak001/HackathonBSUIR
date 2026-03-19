@@ -264,20 +264,67 @@ function extractSemanticChanges(
   );
 }
 
-function formatChangeType(type: string) {
-  const normalizedType = type
+function normalizeBackendType(type: string) {
+  return type
     .replace(/[_-]+/g, ' ')
     .replace(/\s+/g, ' ')
-    .trim();
+    .trim()
+    .toLowerCase();
+}
+
+function getRiskLevelFromBackendType(type: string): Change['riskLevel'] | null {
+  const normalizedType = normalizeBackendType(type);
+
+  if (!normalizedType) {
+    return null;
+  }
+
+  if (['green', 'safe'].includes(normalizedType)) {
+    return 'safe';
+  }
+
+  if (['yellow', 'warning', 'amber', 'orange'].includes(normalizedType)) {
+    return 'warning';
+  }
+
+  if (['red', 'danger', 'critical'].includes(normalizedType)) {
+    return 'danger';
+  }
+
+  return null;
+}
+
+function formatChangeType(type: string) {
+  const normalizedType = normalizeBackendType(type);
 
   if (!normalizedType) {
     return '';
+  }
+
+  const mappedRiskLevel = getRiskLevelFromBackendType(normalizedType);
+
+  if (mappedRiskLevel === 'safe') {
+    return 'Безопасно';
+  }
+
+  if (mappedRiskLevel === 'warning') {
+    return 'Проверить';
+  }
+
+  if (mappedRiskLevel === 'danger') {
+    return 'Критично';
   }
 
   return normalizedType.charAt(0).toUpperCase() + normalizedType.slice(1);
 }
 
 function detectRiskLevel(change: ApiSemanticChange): Change['riskLevel'] {
+  const riskLevelFromType = getRiskLevelFromBackendType(change.type);
+
+  if (riskLevelFromType) {
+    return riskLevelFromType;
+  }
+
   const haystack = `${change.type} ${change.comment} ${change.old} ${change.new}`.toLowerCase();
 
   if (
