@@ -15,6 +15,7 @@ import {
 import { toast } from 'sonner';
 import { DiffVisualization } from '../components/DiffVisualization';
 import { FileUploader } from '../components/FileUploader';
+import { RepositoryChatWidget } from '../components/RepositoryChatWidget';
 import { Button } from '../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import {
@@ -481,6 +482,8 @@ export function RepositoryPage() {
             </div>
           </CardContent>
         </Card>
+
+        <RepositoryChatWidget repository={repository} />
       </div>
     );
   }
@@ -890,6 +893,8 @@ export function RepositoryPage() {
           </div>
         </CardContent>
       </Card>
+
+      <RepositoryChatWidget repository={repository} />
     </div>
   );
 }
