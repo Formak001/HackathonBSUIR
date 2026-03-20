@@ -17,7 +17,6 @@ class Change(BaseModel):
 class GPTResponse(BaseModel):
     comment: str
     links: str
-    translate: str
     changes: List[Change]
 
 class NewLpa(BaseModel):

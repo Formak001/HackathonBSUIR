@@ -1,7 +1,13 @@
-from openai import OpenAI
 import json
-import os
-from dotenv import load_dotenv
+from json import JSONDecodeError
+
+from openai_config import (
+    ANALYSIS_MAX_COMPLETION_TOKENS,
+    ANALYSIS_MODEL,
+    ANALYSIS_REASONING_EFFORT,
+    ANALYSIS_VERBOSITY,
+    get_client,
+)
 # from rag import RAG
 
 # rag = RAG()
@@ -9,34 +15,89 @@ from dotenv import load_dotenv
 # def get_info(query: str) -> str:
 #     return rag.search(query)
 
-message = [
-    {
-        "role": "user",
-        "message": "data1"
+ANALYSIS_RESPONSE_FORMAT = {
+    "type": "json_schema",
+    "json_schema": {
+        "name": "lpa_analysis",
+        "strict": True,
+        "schema": {
+            "type": "object",
+            "properties": {
+                "comment": {"type": "string"},
+                "links": {"type": "string"},
+                "changes": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "old": {"type": "string"},
+                            "new": {"type": "string"},
+                            "type": {
+                                "type": "string",
+                                "enum": ["green", "yellow", "red"],
+                            },
+                            "comment": {"type": "string"},
+                        },
+                        "required": ["old", "new", "type", "comment"],
+                        "additionalProperties": False,
+                    },
+                },
+            },
+            "required": ["comment", "links", "changes"],
+            "additionalProperties": False,
+        },
     },
-    {
-        "role": "user",
-        "message": "data1"
-    }
-]
-
-load_dotenv()
-
-api_key = os.getenv("OPENAI_API_KEY")
-
-
+}
 
 def ask_gpt(mess: list) -> str:
-    client = OpenAI(api_key=api_key)
-    response = client.chat.completions.create(
-        model="gpt-4o-mini",
-        messages=mess
+    response = get_client().chat.completions.create(
+        model=ANALYSIS_MODEL,
+        messages=mess,
+        max_completion_tokens=ANALYSIS_MAX_COMPLETION_TOKENS,
+        reasoning_effort=ANALYSIS_REASONING_EFFORT,
+        verbosity=ANALYSIS_VERBOSITY,
+        response_format=ANALYSIS_RESPONSE_FORMAT,
     )
 
-    return str(response.choices[0].message.content)
+    choice = response.choices[0]
+    content = choice.message.content
+
+    if choice.finish_reason == "length":
+        raise ValueError(
+            "OpenAI response was truncated. Increase OPENAI_ANALYSIS_MAX_COMPLETION_TOKENS."
+        )
+
+    if content is None:
+        return ""
+
+    if isinstance(content, str):
+        return content
+
+    return json.dumps(content, ensure_ascii=False)
+
+
+def parse_gpt_json(raw: str) -> dict:
+    text = raw.strip()
+
+    if not text:
+        raise ValueError("OpenAI returned an empty response")
+
+    try:
+        return json.loads(text)
+    except JSONDecodeError:
+        start = text.find("{")
+        end = text.rfind("}")
+
+        if start == -1 or end == -1 or start >= end:
+            raise ValueError(f"OpenAI returned non-JSON content: {text[:300]!r}") from None
+
+        try:
+            return json.loads(text[start:end + 1])
+        except JSONDecodeError as exc:
+            raise ValueError(f"OpenAI returned invalid JSON: {text[:300]!r}") from exc
 
 def create_msg(old: str, new: str, div: str, info: str) -> str:
-    promt = """Ты — эксперт по правовому анализу нормативно-правовых актов (НПА) и переводчик с юридического языка на простой русский.
+    promt = """Ты — эксперт по правовому анализу нормативно-правовых актов (НПА).
 
     Тебе передаются:
     - old: старый НПА
@@ -50,8 +111,7 @@ def create_msg(old: str, new: str, div: str, info: str) -> str:
     3. Учитывать div для понимания структуры изменений
     4. Построить визуализацию «дорожки изменений» с цветовой маркировкой рисков
     5. Найти правовые основания и сослаться на релевантные НПА
-    6. Перевести изменения на простой, понятный русский язык
-    7. Сформировать структурированный список изменений
+    6. Сформировать структурированный список изменений
 
     Классификация:
     - <green> — безопасные изменения (редакционные правки, уточнения без изменения смысла)
@@ -62,12 +122,6 @@ def create_msg(old: str, new: str, div: str, info: str) -> str:
     - Ответ СТРОГО в JSON
     - НИКАКОГО текста вне JSON
     - НЕ использовать markdown
-    - Поле "ans" должно содержать HTML-подобную разметку
-    - Разрешено несколько блоков каждого цвета
-    - ОБЯЗАТЕЛЬНО указывать атрибуты:
-        - comment — краткое объяснение проблемы
-        - old — соответствующий фрагмент из old
-    - Внутри тегов должен быть текст из new
     - ВСЕ изменения должны быть отражены
 
     ТРЕБОВАНИЯ К changes:
@@ -91,17 +145,10 @@ def create_msg(old: str, new: str, div: str, info: str) -> str:
     - Если есть info — обязательно опирайся на него
     - Если прямых ссылок нет — укажи "нет прямых ссылок"
 
-    ТРЕБОВАНИЯ К ПЕРЕВОДУ:
-    - Поле "translate" ОБЯЗАТЕЛЬНО
-    - Переведи юридический текст в простой, понятный язык
-    - Объясняй смысл изменений, а не просто перефразируй
-    - Пиши кратко и ясно
-
     Формат ответа:
     {{
       "comment": "Общий вывод по изменениям",
       "links": "Конституция РБ, ст. 12; ГК РБ, ст. 209",
-      "translate": "Простое объяснение",
       "changes": [
         {{
           "old": "...",
@@ -138,19 +185,6 @@ def average(old: str, new: str, div: str) -> str:
     info = "test"
 
     promt = create_msg(old, new, div, info)
-
-    results = []
-
-    for m in message:
-
-        x = [{"role": f"{m['role']}","content": f"{promt}"}]
-
-        ans = ask_gpt(x)
-        results.append(ans)
-
-    print("Результаты:", results)
-
-    ans = results[0]
-    data = json.loads(ans)
+    ans = ask_gpt([{"role": "user", "content": promt}])
+    data = parse_gpt_json(ans)
     return data
-
