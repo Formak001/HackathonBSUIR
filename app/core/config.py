@@ -14,7 +14,7 @@ def _get_ai_service_base_url(raw_url: str) -> str:
     parsed = urlsplit(raw_url.rstrip("/"))
     path_parts = [part for part in parsed.path.split("/") if part]
 
-    if path_parts and path_parts[-1] in {"drop_json", "chat", "add_lpa"}:
+    if path_parts and path_parts[-1] in {"drop_json", "chat", "add_lpa", "doc_report"}:
         path_parts = path_parts[:-1]
 
     normalized_path = f"/{'/'.join(path_parts)}" if path_parts else ""
@@ -32,3 +32,4 @@ def build_ai_service_url(path: str) -> str:
 AI_DROP_JSON_URL = build_ai_service_url("/drop_json")
 AI_ADD_LPA_URL = build_ai_service_url("/add_lpa")
 AI_CHAT_URL = build_ai_service_url("/chat")
+AI_DOC_REPORT_URL = build_ai_service_url("/doc_report")

@@ -13,10 +13,21 @@ from app.core.database import get_db
 from app.models.document import Document, DocumentVersion
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from app.utils.reporter import generate_docx_report
-from app.schemas.document import DocumentCreate, DocumentRead, DocumentVersionRead, DocumentVersionShort, CompareResponse, NewLpaRequest, ChatRequest, ChatResponse
+from app.schemas.document import (
+    ChatRequest,
+    ChatResponse,
+    CompareResponse,
+    DocReportRequest,
+    DocReportResponse,
+    DocumentCreate,
+    DocumentRead,
+    DocumentVersionRead,
+    DocumentVersionShort,
+    NewLpaRequest,
+)
 from app.utils.processor import process_document
 from app.utils.comparator import get_structural_diff_report
-from app.core.config import AI_ADD_LPA_URL, AI_CHAT_URL, AI_DROP_JSON_URL
+from app.core.config import AI_ADD_LPA_URL, AI_CHAT_URL, AI_DOC_REPORT_URL, AI_DROP_JSON_URL
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 logger = logging.getLogger(__name__)
@@ -294,6 +305,20 @@ async def chat(data: ChatRequest, request: Request):
         raise HTTPException(
             status_code=502,
             detail=f"AI chat response does not match openapi.json: {str(exc)}",
+        ) from exc
+
+@router.post("/doc_report", response_model=DocReportResponse)
+async def doc_report(data: DocReportRequest, request: Request):
+    """Проксировать запрос на анализ документа к ИИ-сервису."""
+    started = perf_counter()
+    response = await _post_ai(request, AI_DOC_REPORT_URL, {"doc": data.doc})
+    logger.info("doc_report proxy total=%.3fs", perf_counter() - started)
+    try:
+        return DocReportResponse.model_validate(response.json())
+    except (ValueError, ValidationError) as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=f"AI doc_report response does not match openapi.json: {str(exc)}",
         ) from exc
 
 @router.get("/{doc_id}/report/")

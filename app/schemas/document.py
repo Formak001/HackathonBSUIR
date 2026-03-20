@@ -55,3 +55,18 @@ class ChatRequest(BaseModel):
 
 class ChatResponse(BaseModel):
     ans: str
+
+
+class DocReportRequest(BaseModel):
+    doc: str
+
+
+class DocReportDetail(BaseModel):
+    part: str
+    comment: str
+    type: str
+
+
+class DocReportResponse(BaseModel):
+    comment: str
+    details: List[DocReportDetail]
