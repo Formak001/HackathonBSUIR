@@ -406,8 +406,8 @@ export function RepositoryPage() {
   };
 
   const handleExport = async () => {
-    if (!comparisonData) {
-      toast.error('Для экспорта нужна минимум одна пара версий');
+    if (!latestDocument) {
+      toast.error('В репозитории пока нет версий для экспорта');
       return;
     }
 
@@ -518,16 +518,14 @@ export function RepositoryPage() {
             </div>
           </div>
 
-          {comparisonData && (
-            <Button
-              onClick={handleExport}
-              variant="outline"
-              className="gap-2 border-primary/20 hover:bg-accent/40"
-            >
-              <Download className="h-4 w-4" />
-              Выгрузить отчет
-            </Button>
-          )}
+          <Button
+            onClick={handleExport}
+            variant="outline"
+            className="gap-2 border-primary/20 hover:bg-accent/40"
+          >
+            <Download className="h-4 w-4" />
+            Выгрузить отчет в DOCX
+          </Button>
         </div>
       </div>
 
