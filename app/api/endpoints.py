@@ -8,7 +8,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 from app.core.database import get_db
 from app.models.document import Document, DocumentVersion
-from app.schemas.document import DocumentCreate, DocumentRead, DocumentVersionRead, DocumentVersionShort, CompareResponse
+from fastapi.responses import StreamingResponse
+from app.utils.reporter import generate_docx_report
+from app.schemas.document import DocumentCreate, DocumentRead, DocumentVersionRead, DocumentVersionShort, CompareResponse, NewLpaRequest, ChatRequest, ChatResponse
 from app.utils.processor import process_document
 from app.utils.comparator import get_structural_diff_report
 from app.core.config import AI_SERVICE_URL
@@ -26,7 +28,7 @@ async def get_all_documents(db: AsyncSession = Depends(get_db)):
 @router.post("/", response_model=DocumentRead)
 async def create_document(doc: DocumentCreate, db: AsyncSession = Depends(get_db)):
     """Создать новый пустой документ (контейнер)."""
-    db_doc = Document(owner_id=doc.owner_id)
+    db_doc = Document(owner_id=doc.owner_id, name=doc.name)
     db.add(db_doc)
     await db.commit()
     
@@ -89,7 +91,7 @@ async def create_document_version(
                         "new": raw_text,
                         "div": json.dumps(struct_diff, ensure_ascii=False)
                     },
-                    timeout=60.0
+                    timeout=300.0
                 )
                 resp.raise_for_status()
                 semantic_diff = resp.json()
@@ -98,6 +100,7 @@ async def create_document_version(
 
     db_version = DocumentVersion(
         document_id=doc_id,
+        filename=file.filename,
         raw_text=raw_text,
         structure=structure,
         structural_changes=struct_diff,
@@ -153,3 +156,53 @@ async def compare_file_with_last_version(
             return data
         except (httpx.RequestError, httpx.HTTPStatusError) as e:
             raise HTTPException(status_code=503, detail=f"AI service unavailable: {str(e)}")
+
+@router.post("/add_lpa")
+async def add_lpa(data: NewLpaRequest):
+    """Отправить текст ЛПА на обработку в ИИ-сервис."""
+    url = AI_SERVICE_URL.replace("/drop_json", "/add_lpa")
+    async with httpx.AsyncClient() as client:
+        try:
+            resp = await client.post(url, json={"lpa": data.lpa}, timeout=60.0)
+            resp.raise_for_status()
+            return resp.json()
+        except (httpx.RequestError, httpx.HTTPStatusError) as e:
+            raise HTTPException(status_code=503, detail=f"AI service unavailable: {str(e)}")
+
+@router.get("/{doc_id}/report/")
+async def get_document_report(doc_id: int, db: AsyncSession = Depends(get_db)):
+    """Сгенерировать DOCX-отчет на основе изменений в последней версии."""
+    # Получаем документ
+    doc_result = await db.execute(select(Document).where(Document.id == doc_id))
+    db_doc = doc_result.scalar_one_or_none()
+    if not db_doc:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    # Получаем последнюю версию, в которой хранятся изменения
+    stmt = (
+        select(DocumentVersion)
+        .where(DocumentVersion.document_id == doc_id)
+        .order_by(DocumentVersion.id.desc())
+        .limit(1)
+    )
+    result = await db.execute(stmt)
+    last_v = result.scalar_one_or_none()
+    
+    if not last_v:
+        raise HTTPException(status_code=404, detail="No versions found for this document")
+
+    # Генерируем DOCX
+    report_stream = generate_docx_report(
+        doc_name=db_doc.name,
+        struct_diff=last_v.structural_changes or {},
+        semantic_diff=last_v.semantic_changes or {}
+    )
+
+    import urllib.parse
+    safe_filename = urllib.parse.quote(f"Report_{db_doc.name}.docx")
+    
+    return StreamingResponse(
+        report_stream,
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{safe_filename}"}
+    )

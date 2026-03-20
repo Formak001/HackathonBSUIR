@@ -1,15 +1,18 @@
+import datetime
 from pydantic import BaseModel
 from typing import List, Optional
 
 class DocumentCreate(BaseModel):
     owner_id: Optional[int] = None
+    name: Optional[str] = "Untitled Document"
 
 class DocumentVersionRead(BaseModel):
     id: int
     document_id: int
-    raw_text: str
+    filename: str
     structural_changes: Optional[dict] = None
     semantic_changes: Optional[dict] = None
+    created_at: datetime.datetime
 
     class Config:
         from_attributes = True
@@ -17,7 +20,8 @@ class DocumentVersionRead(BaseModel):
 class DocumentVersionShort(BaseModel):
     id: int
     document_id: int
-    raw_text: str
+    filename: str
+    created_at: datetime.datetime
 
     class Config:
         from_attributes = True
@@ -25,7 +29,9 @@ class DocumentVersionShort(BaseModel):
 class DocumentRead(BaseModel):
     id: int
     owner_id: Optional[int] = None
-    versions: List[DocumentVersionRead] = []
+    name: str
+    created_at: datetime.datetime
+    versions: List[DocumentVersionShort] = []
 
     class Config:
         from_attributes = True
@@ -41,3 +47,12 @@ class CompareResponse(BaseModel):
     links: str
     translate: str
     changes: List[SemanticChange]
+
+class NewLpaRequest(BaseModel):
+    lpa: str
+
+class ChatRequest(BaseModel):
+    mess: str
+
+class ChatResponse(BaseModel):
+    ans: str
