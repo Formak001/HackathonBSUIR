@@ -211,7 +211,7 @@ function VersionMetaCard({
   document: RepositoryDocument;
 }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
+    <div className="rounded-2xl border border-primary/10 bg-accent/25 p-4">
       <p className="text-sm font-medium text-slate-700">{label}</p>
       <p className="mt-2 break-all text-sm font-medium text-slate-900" title={document.name}>
         {document.name}
@@ -440,7 +440,7 @@ export function RepositoryPage() {
       <div className="space-y-6">
         <Link
           to="/"
-          className="inline-flex items-center gap-2 text-sm text-slate-500 transition-colors hover:text-slate-900"
+          className="inline-flex items-center gap-2 text-sm text-slate-500 transition-colors hover:text-primary-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
           Все репозитории
@@ -483,7 +483,7 @@ export function RepositoryPage() {
       <div className="space-y-4">
         <Link
           to="/"
-          className="inline-flex items-center gap-2 text-sm text-slate-500 transition-colors hover:text-slate-900"
+          className="inline-flex items-center gap-2 text-sm text-slate-500 transition-colors hover:text-primary-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
           Все репозитории
@@ -509,7 +509,11 @@ export function RepositoryPage() {
           </div>
 
           {comparisonData && (
-            <Button onClick={handleExport} variant="outline" className="gap-2 border-slate-200">
+            <Button
+              onClick={handleExport}
+              variant="outline"
+              className="gap-2 border-primary/20 hover:bg-accent/40"
+            >
               <Download className="h-4 w-4" />
               Выгрузить отчет
             </Button>
@@ -527,13 +531,13 @@ export function RepositoryPage() {
               <DialogTrigger asChild>
                 <button
                   type="button"
-                  className="mx-auto flex h-full w-full flex-col rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition-colors hover:border-slate-300 md:max-w-[22rem] xl:max-w-none"
+                  className="mx-auto flex h-full w-full flex-col rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition-colors hover:border-primary/25 md:max-w-[22rem] xl:max-w-none"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <h2 className="text-lg font-semibold text-slate-900">История версий</h2>
                     </div>
-                    <div className="rounded-xl bg-slate-100 p-2.5 text-slate-600">
+                    <div className="rounded-xl bg-accent p-2.5 text-accent-foreground">
                       <History className="h-4 w-4" />
                     </div>
                   </div>
@@ -587,8 +591,8 @@ export function RepositoryPage() {
                                   onClick={() => setSelectedVersionId(version.id)}
                                   className={`w-full rounded-2xl border p-4 text-left transition ${
                                     selectedVersion?.id === version.id
-                                      ? 'border-slate-900 bg-white shadow-sm'
-                                      : 'border-transparent bg-white/70 hover:border-slate-200 hover:bg-white'
+                                      ? 'border-primary/35 bg-accent/35 shadow-sm'
+                                      : 'border-transparent bg-white/70 hover:border-primary/20 hover:bg-white'
                                   }`}
                                 >
                                   <div className="flex items-center justify-between gap-3">
@@ -599,7 +603,7 @@ export function RepositoryPage() {
                                       </span>
                                     </div>
                                     {version.isCurrent && (
-                                      <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700">
+                                      <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-medium text-primary-foreground">
                                         Текущая
                                       </span>
                                     )}
@@ -650,7 +654,7 @@ export function RepositoryPage() {
                                     Инициализация репозитория
                                   </p>
                                 </div>
-                                <div className="rounded-full bg-slate-100 px-3 py-1 text-sm font-medium text-slate-700">
+                                <div className="rounded-full bg-accent px-3 py-1 text-sm font-medium text-accent-foreground">
                                   Базовая версия
                                 </div>
                               </div>
@@ -747,7 +751,7 @@ export function RepositoryPage() {
               <DialogTrigger asChild>
                 <button
                   type="button"
-                  className="mx-auto flex h-full w-full flex-col rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition-colors hover:border-slate-300 md:max-w-[22rem] xl:max-w-none"
+                  className="mx-auto flex h-full w-full flex-col rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition-colors hover:border-primary/25 md:max-w-[22rem] xl:max-w-none"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
@@ -758,7 +762,7 @@ export function RepositoryPage() {
                         {latestDocument.name}
                       </h2>
                     </div>
-                    <div className="shrink-0 rounded-xl bg-blue-50 p-2.5 text-blue-700">
+                    <div className="shrink-0 rounded-xl bg-primary/15 p-2.5 text-primary-foreground">
                       <FileText className="h-4 w-4" />
                     </div>
                   </div>
@@ -852,7 +856,7 @@ export function RepositoryPage() {
                 <div>
                   <h2 className="text-lg font-semibold text-slate-900">Добавить версию</h2>
                 </div>
-                <div className="rounded-xl bg-slate-100 p-2.5 text-slate-700">
+                <div className="rounded-xl bg-accent p-2.5 text-accent-foreground">
                   <Upload className="h-4 w-4" />
                 </div>
               </div>

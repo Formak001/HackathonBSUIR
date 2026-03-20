@@ -155,7 +155,7 @@ export function HomePage() {
         to={`/repositories/${repository.id}`}
         className="group h-full"
       >
-          <Card className="h-full border-slate-200 shadow-sm transition-all hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md">
+        <Card className="h-full border-slate-200 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-md">
           <CardHeader>
             <div className="flex items-start justify-between gap-3">
               <CardTitle className="text-lg text-slate-900">{repository.name}</CardTitle>
@@ -166,7 +166,7 @@ export function HomePage() {
           </CardHeader>
 
           <CardContent className="flex flex-1 flex-col gap-4">
-            <div className="rounded-xl bg-slate-50 p-4 text-sm font-medium text-slate-900">
+            <div className="rounded-xl bg-accent/35 p-4 text-sm font-medium text-slate-900">
               <p className="truncate">{latestDocument?.name ?? 'Версии пока нет'}</p>
             </div>
 
@@ -175,7 +175,7 @@ export function HomePage() {
                 <Clock className="w-4 h-4" />
                 <span>{formatRepositoryDate(repository.updatedAt)}</span>
               </div>
-              <div className="flex items-center gap-2 text-slate-700 transition-colors group-hover:text-blue-600">
+              <div className="flex items-center gap-2 text-slate-700 transition-colors group-hover:text-primary-foreground">
                 <span>Открыть</span>
                 <ArrowUpRight className="w-4 h-4" />
               </div>
@@ -198,10 +198,10 @@ export function HomePage() {
             <button
               type="button"
               disabled={isCreating}
-              className="flex h-full min-h-[280px] flex-col justify-between rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-left shadow-sm transition-colors hover:border-slate-400 hover:bg-slate-50"
+              className="flex h-full min-h-[280px] flex-col justify-between rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-left shadow-sm transition-colors hover:border-primary/30 hover:bg-accent/20"
             >
               <div className="space-y-4">
-                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/15 text-primary-foreground">
                   <Plus className="w-6 h-6" />
                 </div>
                 <h3 className="text-lg font-semibold text-slate-900">Добавить новый</h3>

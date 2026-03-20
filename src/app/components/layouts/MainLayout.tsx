@@ -1,19 +1,19 @@
 import { Outlet, Link, useLocation } from 'react-router';
-import { FolderOpen } from 'lucide-react';
+import appIcon from '../../../../icon.png';
 import { Button } from '../ui/button';
 
 export function MainLayout() {
   const location = useLocation();
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="sticky top-0 z-50 border-b border-slate-200 bg-white/95 backdrop-blur">
+    <div className="min-h-screen bg-background">
+      <header className="sticky top-0 z-50 border-b border-primary/15 bg-background/95 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
           <Link to="/" className="flex items-center gap-3">
-            <div className="rounded-lg bg-blue-600 p-2">
-              <FolderOpen className="w-5 h-5 text-white" />
-            </div>
-            <h1 className="text-base font-semibold text-slate-900">DocRepo</h1>
+            <img src={appIcon} alt="DocHub icon" className="h-10 w-auto shrink-0 object-contain" />
+            <h1 className="text-base font-bold text-slate-900">
+              Doc<span className="text-primary">Hub</span>
+            </h1>
           </Link>
 
           <nav>

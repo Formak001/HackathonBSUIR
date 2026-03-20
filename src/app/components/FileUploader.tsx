@@ -64,14 +64,14 @@ export function FileUploader({
     <div>
       {file ? (
         <div
-          className={`bg-slate-50 ${
-            compact ? 'rounded-xl border border-slate-200 p-3' : 'rounded-lg border-2 border-slate-200 p-4'
+          className={`bg-accent/30 ${
+            compact ? 'rounded-xl border border-primary/15 p-3' : 'rounded-lg border-2 border-primary/15 p-4'
           }`}
         >
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 flex-1 items-center gap-3">
-              <div className={`rounded ${compact ? 'bg-blue-50 p-1.5' : 'bg-blue-100 p-2'}`}>
-                <File className={`${compact ? 'h-4 w-4' : 'h-5 w-5'} text-blue-600`} />
+              <div className={`rounded ${compact ? 'bg-primary/15 p-1.5' : 'bg-primary/20 p-2'}`}>
+                <File className={`${compact ? 'h-4 w-4' : 'h-5 w-5'} text-primary-foreground`} />
               </div>
               <div className="flex-1 min-w-0">
                 <p className="truncate text-sm font-medium text-slate-900" title={file.name}>
@@ -96,19 +96,19 @@ export function FileUploader({
             cursor-pointer border-dashed text-center transition-colors
             ${compact ? 'rounded-xl border p-5' : 'rounded-lg border-2 p-8'}
             ${isDragActive
-              ? 'border-blue-500 bg-blue-50'
-              : 'border-slate-300 bg-white hover:border-slate-400 hover:bg-slate-50'
+              ? 'border-primary bg-primary/10'
+              : 'border-slate-300 bg-white hover:border-primary/30 hover:bg-accent/30'
             }
           `}
         >
           <input {...getInputProps()} />
           <Upload
             className={`mx-auto ${compact ? 'mb-2 h-8 w-8' : 'mb-3 h-10 w-10'} ${
-              isDragActive ? 'text-blue-500' : 'text-slate-400'
+              isDragActive ? 'text-primary-foreground' : 'text-slate-400'
             }`}
           />
           {isDragActive ? (
-            <p className="text-sm text-blue-600 font-medium">
+            <p className="text-sm font-medium text-primary-foreground">
               Отпустите файл для загрузки
             </p>
           ) : (

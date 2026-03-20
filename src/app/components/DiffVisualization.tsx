@@ -140,7 +140,7 @@ export function DiffVisualization({ changes }: DiffVisualizationProps) {
                           href={change.legalReference.link}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="flex items-center gap-1 text-xs text-blue-600 hover:text-blue-700 whitespace-nowrap"
+                          className="flex items-center gap-1 whitespace-nowrap text-xs text-primary-foreground transition-opacity hover:opacity-80"
                         >
                           Открыть на pravo.by
                           <ExternalLink className="w-3 h-3" />

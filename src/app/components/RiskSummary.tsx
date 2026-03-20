@@ -15,15 +15,15 @@ export function RiskSummary({ safe, warning, danger, totalChanges }: RiskSummary
 
   return (
     <div className="grid md:grid-cols-4 gap-4">
-      <Card>
+      <Card className="border-primary/20 bg-accent/20">
         <CardContent className="p-6">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-slate-500 mb-1">Всего изменений</p>
               <p className="text-3xl font-bold text-slate-900">{totalChanges}</p>
             </div>
-            <div className="bg-blue-100 p-3 rounded-lg">
-              <AlertCircle className="w-6 h-6 text-blue-600" />
+            <div className="bg-primary/15 p-3 rounded-lg">
+              <AlertCircle className="w-6 h-6 text-primary-foreground" />
             </div>
           </div>
         </CardContent>

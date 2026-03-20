@@ -38,7 +38,7 @@ export function ComparisonTable({ changes }: ComparisonTableProps) {
     <div className="border rounded-lg overflow-hidden">
       <ScrollArea className="h-[600px]">
         <Table>
-          <TableHeader className="sticky top-0 bg-slate-100 z-10">
+          <TableHeader className="sticky top-0 z-10 bg-accent/70 backdrop-blur">
             <TableRow>
               <TableHead className="w-[120px]">Раздел</TableHead>
               <TableHead className="w-[250px]">Было</TableHead>
@@ -82,7 +82,7 @@ export function ComparisonTable({ changes }: ComparisonTableProps) {
                         href={change.legalReference.link}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center gap-1 text-blue-600 hover:text-blue-700"
+                        className="flex items-center gap-1 text-primary-foreground transition-opacity hover:opacity-80"
                       >
                         pravo.by
                         <ExternalLink className="w-3 h-3" />
