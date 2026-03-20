@@ -80,10 +80,8 @@ async def create_document_version(
 
     if old_v:
         struct_diff = get_structural_diff_report(old_v.structure or [], structure)
-        
         async with httpx.AsyncClient() as client:
             try:
-                # Согласно OpenAPI тиммейта: отправляем old, new и div (структурную разницу)
                 resp = await client.post(
                     AI_SERVICE_URL,
                     json={
@@ -143,7 +141,7 @@ async def compare_file_with_last_version(
                     "new": raw_text,
                     "div": json.dumps(struct_diff, ensure_ascii=False)
                 },
-                timeout=60.0
+                timeout=300.0
             )
             resp.raise_for_status()
             data = resp.json()
@@ -163,7 +161,19 @@ async def add_lpa(data: NewLpaRequest):
     url = AI_SERVICE_URL.replace("/drop_json", "/add_lpa")
     async with httpx.AsyncClient() as client:
         try:
-            resp = await client.post(url, json={"lpa": data.lpa}, timeout=60.0)
+            resp = await client.post(url, json={"lpa": data.lpa}, timeout=300.0)
+            resp.raise_for_status()
+            return resp.json()
+        except (httpx.RequestError, httpx.HTTPStatusError) as e:
+            raise HTTPException(status_code=503, detail=f"AI service unavailable: {str(e)}")
+
+@router.post("/chat", response_model=ChatResponse)
+async def chat(data: ChatRequest):
+    """Проксировать сообщение в чат к ИИ-сервису."""
+    url = AI_SERVICE_URL.replace("/drop_json", "/chat")
+    async with httpx.AsyncClient() as client:
+        try:
+            resp = await client.post(url, json={"mess": data.mess}, timeout=300.0)
             resp.raise_for_status()
             return resp.json()
         except (httpx.RequestError, httpx.HTTPStatusError) as e:
