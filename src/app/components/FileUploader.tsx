@@ -11,6 +11,31 @@ interface FileUploaderProps {
   compact?: boolean;
 }
 
+function formatDisplayFileName(fileName: string, maxLength: number) {
+  if (fileName.length <= maxLength) {
+    return fileName;
+  }
+
+  const extensionIndex = fileName.lastIndexOf('.');
+  const hasExtension = extensionIndex > 0 && extensionIndex < fileName.length - 1;
+  const extension = hasExtension ? fileName.slice(extensionIndex) : '';
+  const baseName = hasExtension ? fileName.slice(0, extensionIndex) : fileName;
+
+  if (extension.length >= maxLength - 6) {
+    return `${fileName.slice(0, Math.max(maxLength - 3, 1))}...`;
+  }
+
+  const visibleBaseLength = maxLength - extension.length - 3;
+  const startLength = Math.max(Math.ceil(visibleBaseLength * 0.65), 6);
+  const endLength = Math.max(visibleBaseLength - startLength, 4);
+
+  if (baseName.length <= startLength + endLength) {
+    return `${baseName}${extension}`;
+  }
+
+  return `${baseName.slice(0, startLength)}...${baseName.slice(-endLength)}${extension}`;
+}
+
 export function FileUploader({
   file,
   onFileSelect,
@@ -43,14 +68,14 @@ export function FileUploader({
             compact ? 'rounded-xl border border-slate-200 p-3' : 'rounded-lg border-2 border-slate-200 p-4'
           }`}
         >
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 flex-1 items-center gap-3">
               <div className={`rounded ${compact ? 'bg-blue-50 p-1.5' : 'bg-blue-100 p-2'}`}>
                 <File className={`${compact ? 'h-4 w-4' : 'h-5 w-5'} text-blue-600`} />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-slate-900 truncate">
-                  {file.name}
+                <p className="truncate text-sm font-medium text-slate-900" title={file.name}>
+                  {formatDisplayFileName(file.name, compact ? 28 : 36)}
                 </p>
               </div>
             </div>
