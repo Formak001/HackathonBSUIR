@@ -134,7 +134,6 @@ export function HomePage() {
         throw new Error('Не удалось создать репозиторий');
       }
 
-      setRepositories(await getRepositories());
       setIsCreateOpen(false);
       resetForm();
       toast.success('Репозиторий создан');
@@ -280,7 +279,7 @@ export function HomePage() {
               Отмена
             </Button>
             <Button onClick={() => void handleCreateRepository()} disabled={isCreating}>
-              {isCreating ? 'Создание...' : 'Создать репозиторий'}
+              {isCreating ? 'Создание и сравнение...' : 'Создать репозиторий'}
             </Button>
           </DialogFooter>
         </DialogContent>

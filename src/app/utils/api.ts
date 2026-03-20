@@ -74,7 +74,7 @@ async function readErrorMessage(response: Response) {
   return fallbackMessage;
 }
 
-export async function apiRequest<T>(path: string, init: RequestInit = {}) {
+function buildRequestHeaders(init: RequestInit = {}) {
   const headers = new Headers(init.headers);
   const isFormData = init.body instanceof FormData;
 
@@ -89,6 +89,11 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}) {
     headers.set('Content-Type', 'application/json');
   }
 
+  return headers;
+}
+
+async function performApiRequest(path: string, init: RequestInit = {}) {
+  const headers = buildRequestHeaders(init);
   const response = await fetch(`${BACKEND_URL}${path}`, {
     ...init,
     headers,
@@ -98,9 +103,24 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}) {
     throw new ApiError(await readErrorMessage(response), response.status);
   }
 
+  return response;
+}
+
+export async function apiRequest<T>(path: string, init: RequestInit = {}) {
+  const response = await performApiRequest(path, init);
+
   if (response.status === 204) {
     return undefined as T;
   }
 
   return (await response.json()) as T;
+}
+
+export async function apiRequestBlob(path: string, init: RequestInit = {}) {
+  const response = await performApiRequest(path, init);
+
+  return {
+    blob: await response.blob(),
+    response,
+  };
 }

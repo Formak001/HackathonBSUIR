@@ -1,11 +1,9 @@
 import { Change, ComparisonData, Repository, RepositoryDocument } from '../types';
 import { ApiError } from './api';
 import {
-  ApiCompareResponse,
   ApiDocumentVersionRead,
   ApiDocumentVersionShort,
   ApiSemanticChange,
-  compareFileWithLastVersion,
   createDocument,
   createDocumentVersion,
   getAllDocuments,
@@ -17,7 +15,6 @@ type StoredVersionMetadata = {
   uploadedAt?: string;
   sizeKb?: number;
   mimeType?: string;
-  compareResponse?: ApiCompareResponse | null;
 };
 
 type StoredDocumentMetadata = {
@@ -45,6 +42,90 @@ function createEmptyMetadata(): StoredMetadata {
   return { documents: {} };
 }
 
+function sanitizeVersionMetadata(value: unknown): StoredVersionMetadata | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+
+  const nextMetadata: StoredVersionMetadata = {};
+
+  if (typeof value.name === 'string' && value.name.trim()) {
+    nextMetadata.name = value.name;
+  }
+
+  if (typeof value.uploadedAt === 'string' && value.uploadedAt.trim()) {
+    nextMetadata.uploadedAt = value.uploadedAt;
+  }
+
+  if (typeof value.sizeKb === 'number' && Number.isFinite(value.sizeKb) && value.sizeKb > 0) {
+    nextMetadata.sizeKb = value.sizeKb;
+  }
+
+  if (typeof value.mimeType === 'string' && value.mimeType.trim()) {
+    nextMetadata.mimeType = value.mimeType;
+  }
+
+  return nextMetadata;
+}
+
+function sanitizeDocumentMetadata(value: unknown): StoredDocumentMetadata | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+
+  const nextMetadata: StoredDocumentMetadata = {};
+
+  if (typeof value.name === 'string' && value.name.trim()) {
+    nextMetadata.name = value.name;
+  }
+
+  if (typeof value.createdAt === 'string' && value.createdAt.trim()) {
+    nextMetadata.createdAt = value.createdAt;
+  }
+
+  if (isRecord(value.versions)) {
+    const versions = Object.entries(value.versions).reduce<Record<string, StoredVersionMetadata>>(
+      (accumulator, [versionId, versionMetadata]) => {
+        const sanitizedVersionMetadata = sanitizeVersionMetadata(versionMetadata);
+
+        if (sanitizedVersionMetadata) {
+          accumulator[versionId] = sanitizedVersionMetadata;
+        }
+
+        return accumulator;
+      },
+      {},
+    );
+
+    if (Object.keys(versions).length > 0) {
+      nextMetadata.versions = versions;
+    }
+  }
+
+  return nextMetadata;
+}
+
+function sanitizeStoredMetadata(value: unknown): StoredMetadata {
+  if (!isRecord(value) || !isRecord(value.documents)) {
+    return createEmptyMetadata();
+  }
+
+  const documents = Object.entries(value.documents).reduce<Record<string, StoredDocumentMetadata>>(
+    (accumulator, [documentId, documentMetadata]) => {
+      const sanitizedDocumentMetadata = sanitizeDocumentMetadata(documentMetadata);
+
+      if (sanitizedDocumentMetadata) {
+        accumulator[documentId] = sanitizedDocumentMetadata;
+      }
+
+      return accumulator;
+    },
+    {},
+  );
+
+  return { documents };
+}
+
 function getStoredMetadata(): StoredMetadata {
   if (typeof window === 'undefined') {
     return createEmptyMetadata();
@@ -57,16 +138,21 @@ function getStoredMetadata(): StoredMetadata {
   }
 
   try {
-    const parsedValue = JSON.parse(rawValue) as StoredMetadata;
+    const sanitizedValue = sanitizeStoredMetadata(JSON.parse(rawValue) as unknown);
+    const sanitizedRawValue = JSON.stringify(sanitizedValue);
 
-    if (parsedValue && typeof parsedValue === 'object' && parsedValue.documents) {
-      return parsedValue;
+    if (sanitizedRawValue !== rawValue) {
+      try {
+        window.localStorage.setItem(METADATA_STORAGE_KEY, sanitizedRawValue);
+      } catch (error) {
+        console.warn('Failed to migrate repository metadata', error);
+      }
     }
+
+    return sanitizedValue;
   } catch {
     return createEmptyMetadata();
   }
-
-  return createEmptyMetadata();
 }
 
 function saveStoredMetadata(metadata: StoredMetadata) {
@@ -74,7 +160,14 @@ function saveStoredMetadata(metadata: StoredMetadata) {
     return;
   }
 
-  window.localStorage.setItem(METADATA_STORAGE_KEY, JSON.stringify(metadata));
+  try {
+    window.localStorage.setItem(
+      METADATA_STORAGE_KEY,
+      JSON.stringify(sanitizeStoredMetadata(metadata)),
+    );
+  } catch (error) {
+    console.warn('Failed to persist repository metadata', error);
+  }
 }
 
 function updateStoredMetadata(
@@ -118,7 +211,6 @@ function saveVersionMetadata(
   documentId: number | string,
   versionId: number | string,
   file: File,
-  compareResponse: ApiCompareResponse | null,
   uploadedAt?: string,
   filename?: string,
 ) {
@@ -134,7 +226,6 @@ function saveVersionMetadata(
         uploadedAt: uploadedAt ?? new Date().toISOString(),
         sizeKb: Math.max(1, Math.round(file.size / 1024)),
         mimeType: file.type || undefined,
-        compareResponse,
       },
     },
   });
@@ -163,14 +254,6 @@ function buildSummary(versionCount: number) {
   }
 
   return 'Репозиторий создан, ожидает вторую версию для первого сравнения.';
-}
-
-function estimateSizeKb(rawText?: string | null) {
-  if (!rawText) {
-    return null;
-  }
-
-  return Math.max(1, Math.round(new Blob([rawText]).size / 1024));
 }
 
 function buildFallbackRepositoryName(documentId: number) {
@@ -211,11 +294,7 @@ function isSemanticChange(value: unknown): value is ApiSemanticChange {
 function isDocumentVersionRead(
   version: ApiDocumentVersion,
 ): version is ApiDocumentVersionRead {
-  return (
-    'semantic_changes' in version ||
-    'structural_changes' in version ||
-    'raw_text' in version
-  );
+  return 'semantic_changes' in version || 'structural_changes' in version;
 }
 
 function getVersionCreatedAt(version: ApiDocumentVersion) {
@@ -395,20 +474,7 @@ function mapSemanticChangeToUi(
   };
 }
 
-function mapCompareResponseToChanges(compareResponse: ApiCompareResponse) {
-  return compareResponse.changes.map((change, index) =>
-    mapSemanticChangeToUi(change, index, compareResponse.comment),
-  );
-}
-
-function getVersionChanges(
-  version: ApiDocumentVersion,
-  versionMetadata?: StoredVersionMetadata,
-) {
-  if (versionMetadata?.compareResponse) {
-    return mapCompareResponseToChanges(versionMetadata.compareResponse);
-  }
-
+function getVersionChanges(version: ApiDocumentVersion) {
   if (!isDocumentVersionRead(version)) {
     return [];
   }
@@ -436,11 +502,9 @@ function mapVersionToDocument(
       versionMetadata?.name?.trim() ??
       buildFallbackVersionName(index),
     uploadedAt: versionMetadata?.uploadedAt ?? getVersionCreatedAt(version),
-    sizeKb:
-      versionMetadata?.sizeKb ??
-      estimateSizeKb(isDocumentVersionRead(version) ? version.raw_text : null),
+    sizeKb: versionMetadata?.sizeKb ?? null,
     mimeType: versionMetadata?.mimeType,
-    changes: getVersionChanges(version, versionMetadata),
+    changes: getVersionChanges(version),
   };
 }
 
@@ -469,21 +533,6 @@ function mapDocumentToRepository(document: ApiRepositoryDocument): Repository {
     updatedAt: documents[documents.length - 1]?.uploadedAt ?? null,
     documents,
   };
-}
-
-async function safeCompareFileWithLastVersion(documentId: number, file: File) {
-  try {
-    return await compareFileWithLastVersion(documentId, file);
-  } catch (error) {
-    if (
-      error instanceof ApiError &&
-      [400, 404, 409, 422].includes(error.status)
-    ) {
-      return null;
-    }
-
-    throw error;
-  }
 }
 
 export async function getRepositories() {
@@ -542,17 +591,12 @@ export async function createRepository(params: { name?: string; files: File[] })
 
   for (let index = 0; index < params.files.length; index += 1) {
     const file = params.files[index];
-    const compareResponse =
-      index === 0
-        ? null
-        : await safeCompareFileWithLastVersion(document.id, file);
     const createdVersion = await createDocumentVersion(document.id, file);
 
     saveVersionMetadata(
       document.id,
       createdVersion.id,
       file,
-      compareResponse,
       createdVersion.created_at,
       createdVersion.filename,
     );
@@ -568,14 +612,12 @@ export async function appendDocumentToRepository(repositoryId: string, file: Fil
     return null;
   }
 
-  const compareResponse = await safeCompareFileWithLastVersion(documentId, file);
   const createdVersion = await createDocumentVersion(documentId, file);
 
   saveVersionMetadata(
     documentId,
     createdVersion.id,
     file,
-    compareResponse,
     createdVersion.created_at,
     createdVersion.filename,
   );

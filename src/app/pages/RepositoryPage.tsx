@@ -411,8 +411,15 @@ export function RepositoryPage() {
     }
 
     try {
-      const { exportToDocx } = await import('../utils/export');
-      await exportToDocx(comparisonData);
+      const documentId = Number(repository.id);
+
+      if (!Number.isInteger(documentId) || documentId <= 0) {
+        toast.error('Некорректный идентификатор репозитория');
+        return;
+      }
+
+      const { downloadDocumentReport } = await import('../utils/export');
+      await downloadDocumentReport(documentId, repository.name);
       toast.success('Отчет успешно экспортирован');
     } catch {
       toast.error('Ошибка при экспорте отчета');
@@ -469,7 +476,7 @@ export function RepositoryPage() {
                 className="w-full gap-2"
               >
                 <Upload className="h-4 w-4" />
-                {isUploading ? 'Загрузка...' : 'Загрузить первую версию'}
+                {isUploading ? 'Загрузка и сравнение...' : 'Загрузить первую версию'}
               </Button>
             </div>
           </CardContent>
@@ -877,7 +884,7 @@ export function RepositoryPage() {
                 className="mt-4 w-full gap-2"
               >
                 <Upload className="h-4 w-4" />
-                {isUploading ? 'Загрузка...' : 'Добавить файл'}
+                {isUploading ? 'Загрузка и сравнение...' : 'Добавить файл'}
               </Button>
             </div>
           </div>

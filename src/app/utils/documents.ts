@@ -1,4 +1,4 @@
-import { apiRequest } from './api';
+import { apiRequest, apiRequestBlob } from './api';
 
 export type ApiSemanticChange = {
   old: string;
@@ -24,7 +24,6 @@ export type ApiDocumentVersionShort = {
 export type ApiDocumentVersionRead = ApiDocumentVersionShort & {
   structural_changes?: unknown | null;
   semantic_changes?: unknown | null;
-  raw_text?: string | null;
 };
 
 export type ApiDocumentRead = {
@@ -39,10 +38,40 @@ export type ApiChatResponse = {
   ans: string;
 };
 
+export type ApiDocumentReport = {
+  blob: Blob;
+  fileName: string | null;
+  contentType: string | null;
+};
+
 type CreateDocumentParams = {
   owner_id?: number | null;
   name?: string | null;
 };
+
+function parseFileNameFromContentDisposition(contentDisposition: string | null) {
+  if (!contentDisposition) {
+    return null;
+  }
+
+  const encodedMatch = contentDisposition.match(/filename\*\s*=\s*UTF-8''([^;]+)/i);
+
+  if (encodedMatch?.[1]) {
+    try {
+      return decodeURIComponent(encodedMatch[1].trim().replace(/^"+|"+$/g, ''));
+    } catch {
+      return encodedMatch[1].trim().replace(/^"+|"+$/g, '');
+    }
+  }
+
+  const plainMatch = contentDisposition.match(/filename\s*=\s*("?)([^";]+)\1/i);
+
+  if (plainMatch?.[2]) {
+    return plainMatch[2].trim();
+  }
+
+  return null;
+}
 
 async function uploadFile<T>(path: string, file: File) {
   const formData = new FormData();
@@ -89,4 +118,21 @@ export async function chatWithDocuments(message: string) {
     method: 'POST',
     body: JSON.stringify({ mess: message }),
   });
+}
+
+export async function getDocumentReport(documentId: number) {
+  const { blob, response } = await apiRequestBlob(`/documents/${documentId}/report/`, {
+    headers: {
+      Accept:
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document, application/octet-stream, application/json',
+    },
+  });
+
+  return {
+    blob,
+    fileName: parseFileNameFromContentDisposition(
+      response.headers.get('content-disposition'),
+    ),
+    contentType: response.headers.get('content-type'),
+  } satisfies ApiDocumentReport;
 }
