@@ -3,8 +3,16 @@ import time
 
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import ValidationError
-from models import Data, GPTResponse, NewLpa, Chat, Ans
-from func import average
+from models import (
+    Ans,
+    Chat,
+    Data,
+    DocReportRequest,
+    DocReportResponse,
+    GPTResponse,
+    NewLpa,
+)
+from func import analyze_doc, average
 from chat import chat_gpt
 
 app = FastAPI()
@@ -50,6 +58,16 @@ def drop_json(data: Data):
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
+@app.post("/doc_report", response_model=DocReportResponse)
+def doc_report(data: DocReportRequest):
+    try:
+        ans = analyze_doc(data.doc)
+        return DocReportResponse.model_validate(ans)
+    except (ValueError, ValidationError) as exc:
+        print(f"/doc_report failed: {exc}")
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
 @app.post("/add_lpa")
 def add_lpa(data: NewLpa):
     os.makedirs(DATA_DIR, exist_ok=True)
@@ -58,6 +76,7 @@ def add_lpa(data: NewLpa):
         f.write(data.lpa + "\n")
 
     return {"status": "saved"}
+
 
 @app.post("/chat", response_model=Ans)
 def chat(data: Chat):

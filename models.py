@@ -1,5 +1,7 @@
+from typing import List, Literal
+
 from pydantic import BaseModel
-from typing import List
+
 
 class Data(BaseModel):
     old: str
@@ -19,6 +21,7 @@ class GPTResponse(BaseModel):
     links: str
     changes: List[Change]
 
+
 class NewLpa(BaseModel):
     lpa: str
 
@@ -26,5 +29,21 @@ class NewLpa(BaseModel):
 class Chat(BaseModel):
     mess: str
 
+
 class Ans(BaseModel):
     ans: str
+
+
+class DocReportRequest(BaseModel):
+    doc: str
+
+
+class DocReportDetail(BaseModel):
+    part: str
+    comment: str
+    type: Literal["red", "yellow"]
+
+
+class DocReportResponse(BaseModel):
+    comment: str
+    details: List[DocReportDetail]
