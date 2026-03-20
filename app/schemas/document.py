@@ -45,7 +45,6 @@ class SemanticChange(BaseModel):
 class CompareResponse(BaseModel):
     comment: str
     links: str
-    translate: str
     changes: List[SemanticChange]
 
 class NewLpaRequest(BaseModel):

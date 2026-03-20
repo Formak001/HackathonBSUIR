@@ -2,52 +2,111 @@ import logging
 import json
 import httpx
 from time import perf_counter
-from typing import List
+from typing import Any, List
 from fastapi import APIRouter, Depends, UploadFile, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
+from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 from app.core.database import get_db
 from app.models.document import Document, DocumentVersion
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from app.utils.reporter import generate_docx_report
 from app.schemas.document import DocumentCreate, DocumentRead, DocumentVersionRead, DocumentVersionShort, CompareResponse, NewLpaRequest, ChatRequest, ChatResponse
 from app.utils.processor import process_document
 from app.utils.comparator import get_structural_diff_report
-from app.core.config import AI_SERVICE_URL
+from app.core.config import AI_ADD_LPA_URL, AI_CHAT_URL, AI_DROP_JSON_URL
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 logger = logging.getLogger(__name__)
 
 
-async def _proxy_ai_response(request: Request, url: str, payload: dict) -> StreamingResponse:
+def _normalize_semantic_diff(data: dict | str) -> dict:
+    if isinstance(data, str):
+        data = json.loads(data)
+
+    if isinstance(data, dict):
+        normalized = dict(data)
+        normalized.pop("translate", None)
+        return CompareResponse.model_validate(normalized).model_dump()
+
+    raise ValueError("AI service returned unsupported payload")
+
+
+def _stringify_error_detail(detail: Any) -> str:
+    if isinstance(detail, str):
+        return detail
+    return json.dumps(detail, ensure_ascii=False)
+
+
+def _build_upstream_http_exception(response: httpx.Response) -> HTTPException:
+    try:
+        detail: Any = response.json()
+    except ValueError:
+        detail = response.text or response.reason_phrase
+
+    if response.status_code == 422:
+        message = "AI service rejected payload that does not match openapi.json"
+        return HTTPException(status_code=502, detail=f"{message}: {_stringify_error_detail(detail)}")
+
+    status_code = 503 if response.status_code >= 500 else 502
+    return HTTPException(
+        status_code=status_code,
+        detail=f"AI service error {response.status_code}: {_stringify_error_detail(detail)}",
+    )
+
+
+async def _post_ai(request: Request, url: str, payload: dict) -> httpx.Response:
     client: httpx.AsyncClient = request.app.state.ai_client
-    upstream = None
 
     try:
-        upstream = await client.send(
-            client.build_request("POST", url, json=payload),
-            stream=True,
-        )
-        upstream.raise_for_status()
-    except (httpx.RequestError, httpx.HTTPStatusError) as e:
-        if upstream is not None:
-            await upstream.aclose()
-        raise HTTPException(status_code=503, detail=f"AI service unavailable: {str(e)}")
+        response = await client.post(url, json=payload)
+        response.raise_for_status()
+        return response
+    except httpx.RequestError as exc:
+        raise HTTPException(status_code=503, detail=f"AI service unavailable: {str(exc)}") from exc
+    except httpx.HTTPStatusError as exc:
+        raise _build_upstream_http_exception(exc.response) from exc
 
-    async def iter_upstream():
+
+async def _request_semantic_diff(
+    request: Request,
+    old_text: str,
+    new_text: str,
+    struct_diff: dict,
+) -> dict:
+    response = await _post_ai(
+        request,
+        AI_DROP_JSON_URL,
+        {
+            "old": old_text,
+            "new": new_text,
+            "div": json.dumps(struct_diff, ensure_ascii=False),
+        },
+    )
+
+    try:
+        return _normalize_semantic_diff(response.json())
+    except (json.JSONDecodeError, ValidationError, ValueError) as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=f"AI service returned payload that does not match openapi.json: {str(exc)}",
+        ) from exc
+
+
+def _build_proxy_response(response: httpx.Response) -> Response:
+    content_type = response.headers.get("content-type", "")
+    if "application/json" in content_type:
         try:
-            async for chunk in upstream.aiter_bytes():
-                yield chunk
-        finally:
-            await upstream.aclose()
+            return JSONResponse(content=response.json(), status_code=response.status_code)
+        except ValueError:
+            pass
 
-    media_type = upstream.headers.get("content-type", "application/json")
-    return StreamingResponse(
-        iter_upstream(),
-        status_code=upstream.status_code,
-        media_type=media_type,
+    return Response(
+        content=response.content,
+        status_code=response.status_code,
+        media_type=content_type or None,
     )
 
 @router.get("/", response_model=List[DocumentRead])
@@ -124,20 +183,15 @@ async def create_document_version(
         )
         diff_time = perf_counter() - diff_started
         ai_started = perf_counter()
-        client: httpx.AsyncClient = request.app.state.ai_client
         try:
-            resp = await client.post(
-                AI_SERVICE_URL,
-                json={
-                    "old": old_v.raw_text, 
-                    "new": raw_text,
-                    "div": json.dumps(struct_diff, ensure_ascii=False)
-                },
+            semantic_diff = await _request_semantic_diff(
+                request,
+                old_v.raw_text,
+                raw_text,
+                struct_diff,
             )
-            resp.raise_for_status()
-            semantic_diff = resp.json()
-        except (httpx.RequestError, httpx.HTTPStatusError) as e:
-            semantic_diff = {"error": f"AI service unavailable: {str(e)}"}
+        except HTTPException as exc:
+            semantic_diff = {"error": _stringify_error_detail(exc.detail)}
         ai_time = perf_counter() - ai_started
     else:
         diff_time = 0.0
@@ -200,56 +254,47 @@ async def compare_file_with_last_version(
         structure,
     )
     diff_time = perf_counter() - diff_started
-    client: httpx.AsyncClient = request.app.state.ai_client
-    
-    try:
-        ai_started = perf_counter()
-        resp = await client.post(
-            AI_SERVICE_URL,
-            json={
-                "old": old_v.raw_text, 
-                "new": raw_text,
-                "div": json.dumps(struct_diff, ensure_ascii=False)
-            },
-        )
-        resp.raise_for_status()
-        data = resp.json()
-        ai_time = perf_counter() - ai_started
-        
-        # Если данные пришли строкой (двойная сериализация), парсим их
-        if isinstance(data, str):
-            data = json.loads(data)
-        
-        logger.info(
-            "compare_file_with_last_version timings doc_id=%s process=%.3fs diff=%.3fs ai=%.3fs total=%.3fs",
-            doc_id,
-            process_time,
-            diff_time,
-            ai_time,
-            perf_counter() - started,
-        )
-        # Убеждаемся, что возвращаем только нужные поля для схемы
-        return data
-    except (httpx.RequestError, httpx.HTTPStatusError) as e:
-        raise HTTPException(status_code=503, detail=f"AI service unavailable: {str(e)}")
+
+    ai_started = perf_counter()
+    data = await _request_semantic_diff(
+        request,
+        old_v.raw_text,
+        raw_text,
+        struct_diff,
+    )
+    ai_time = perf_counter() - ai_started
+
+    logger.info(
+        "compare_file_with_last_version timings doc_id=%s process=%.3fs diff=%.3fs ai=%.3fs total=%.3fs",
+        doc_id,
+        process_time,
+        diff_time,
+        ai_time,
+        perf_counter() - started,
+    )
+    return data
 
 @router.post("/add_lpa")
 async def add_lpa(data: NewLpaRequest, request: Request):
     """Отправить текст ЛПА на обработку в ИИ-сервис."""
     started = perf_counter()
-    url = AI_SERVICE_URL.replace("/drop_json", "/add_lpa")
-    response = await _proxy_ai_response(request, url, {"lpa": data.lpa})
+    response = await _post_ai(request, AI_ADD_LPA_URL, {"lpa": data.lpa})
     logger.info("add_lpa proxy total=%.3fs", perf_counter() - started)
-    return response
+    return _build_proxy_response(response)
 
 @router.post("/chat", response_model=ChatResponse)
 async def chat(data: ChatRequest, request: Request):
     """Проксировать сообщение в чат к ИИ-сервису."""
     started = perf_counter()
-    url = AI_SERVICE_URL.replace("/drop_json", "/chat")
-    response = await _proxy_ai_response(request, url, {"mess": data.mess})
+    response = await _post_ai(request, AI_CHAT_URL, {"mess": data.mess})
     logger.info("chat proxy total=%.3fs", perf_counter() - started)
-    return response
+    try:
+        return ChatResponse.model_validate(response.json())
+    except (ValueError, ValidationError) as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=f"AI chat response does not match openapi.json: {str(exc)}",
+        ) from exc
 
 @router.get("/{doc_id}/report/")
 async def get_document_report(doc_id: int, db: AsyncSession = Depends(get_db)):

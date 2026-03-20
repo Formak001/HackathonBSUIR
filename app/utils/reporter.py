@@ -14,14 +14,13 @@ def generate_docx_report(doc_name: str, struct_diff: Dict[str, Any], semantic_di
     
     # --- Секция 1: Краткое резюме ---
     doc.add_heading("1. Краткое резюме (ИИ)", level=1)
-    summary_text = semantic_diff.get("comment", "Резюме не предоставлено.")
+    if semantic_diff.get("error"):
+        summary_text = f"ИИ-анализ недоступен: {semantic_diff['error']}"
+    else:
+        summary_text = semantic_diff.get("comment", "Резюме не предоставлено.")
     doc.add_paragraph(summary_text)
-    
-    if "translate" in semantic_diff:
-        doc.add_heading("Простым языком:", level=2)
-        doc.add_paragraph(semantic_diff["translate"])
 
-    if "links" in semantic_diff:
+    if semantic_diff.get("links"):
         doc.add_heading("Ссылки на нормы:", level=2)
         doc.add_paragraph(semantic_diff["links"])
 
